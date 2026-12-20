@@ -3,7 +3,7 @@
 ;; ============================================================================
 
 (defwidget cc_popup []
-  (box :class "popup-card cc-card" :orientation "v" :space-evenly false :spacing 12
+  (box :class "popup-card cc-card" :orientation "v" :space-evenly false :spacing 11
     ;; Header
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
@@ -12,7 +12,7 @@
       (box)
       (label :class "cc-badge" :halign "end" :valign "center" :text "• ${sysinfo.profile_label}"))
 
-    ;; Borderless Segmented Power Profile Switcher (sole place to change power profiles)
+    ;; Borderless Segmented Power Profile Switcher
     (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
       (button :class {sysinfo.profile == "power-saver" ? "seg-btn active" : "seg-btn"}
         :onclick "~/.config/eww/scripts/sysinfo.sh profile power-saver" "Saver")
@@ -38,7 +38,7 @@
         (label :class "metric-val" :text "${sysinfo.temp}°")
         (progress :class "slim-progress" :value {sysinfo.temp})))
 
-    ;; Quiet Single-Line Peak Process
+    ;; Quiet Single-Line Peak Process (real-time total-CPU %)
     (centerbox :orientation "h"
       (label :class "meta-text" :halign "start" :text "Peak")
       (box)
@@ -48,7 +48,7 @@
 
     (box :class "divider")
 
-    ;; 2x2 Quick Toggles (solid white active pill on monochrome obsidian)
+    ;; 2x2 Quick Toggles
     (box :orientation "v" :space-evenly false :spacing 6
       (box :orientation "h" :space-evenly true :spacing 6
         (button :class {sysinfo.dnd ? "cc-toggle active" : "cc-toggle"}
@@ -65,6 +65,25 @@
           :onclick "~/.config/eww/scripts/popup.sh close-all && grim -g \"$(slurp)\" - | wl-copy &"
           (label :text "󰄀  Snip"))))
 
+    ;; Bar Style & Palette Switchers
+    (box :orientation "v" :space-evenly false :spacing 6
+      (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+        (button :class {bar_style == "notch" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh bar-style notch" "Notch")
+        (button :class {bar_style == "island" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh bar-style island" "Island")
+        (button :class {bar_style == "compact" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh bar-style compact" "Compact"))
+      (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+        (button :class {bar_theme == "obsidian" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh set obsidian" "Obsidian")
+        (button :class {bar_theme == "slate" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh set slate" "Slate")
+        (button :class {bar_theme == "frost" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh set frost" "Frost")
+        (button :class {bar_theme == "wall" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/theme.sh set wall" "Wall")))
+
     ;; Bottom Action Row
     (button :class "action-row"
       :onclick "~/.config/eww/scripts/popup.sh close-all && kitty -e btop &"
@@ -72,7 +91,7 @@
 
 (defwindow popup_cc
   :monitor 0
-  :geometry (geometry :x "140px" :y "8px" :width "308px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "308px" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"

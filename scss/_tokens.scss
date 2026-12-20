@@ -1,18 +1,10 @@
-// Monochrome #000000 Obsidian Design Tokens
-$bg-notch: #000000;
-$bg-popup: rgba(12, 13, 17, 0.99);
-$bg-surface: rgba(255, 255, 255, 0.10);
-$bg-surface-hover: rgba(255, 255, 255, 0.17);
-$bg-active-soft: rgba(255, 255, 255, 0.24);
-$bg-active-solid: rgba(255, 255, 255, 0.96);
+// Design Tokens — dynamically backed by scss/_palette.scss
+@import "./palette";
 
-$fg-primary: #f7f7fa;
-$fg-secondary: rgba(255, 255, 255, 0.86);
-$fg-muted: rgba(255, 255, 255, 0.66);
-$fg-faint: rgba(255, 255, 255, 0.40);
-$fg-on-white: #000000;
-
-$hairline: rgba(255, 255, 255, 0.15);
+// Subtle functional state accents (calm monochrome by default)
+$accent-low: #f5b942;
+$accent-crit: #f26d6d;
+$accent-chg: #8ee5a1;
 
 * {
   all: unset;

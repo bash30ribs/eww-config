@@ -29,11 +29,11 @@
       (centerbox :orientation "h"
         (label :class "meta-text" :halign "start" :text "Health")
         (box)
-        (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles} cycles")))))
+        (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles_label}")))))
 
 (defwindow popup_battery
   :monitor 0
-  :geometry (geometry :x "125px" :y "8px" :width "264px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "264px" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"

@@ -1,21 +1,55 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BACKEND="$HOME/.config/quickshell/src/qdeck-clipboard.py"
-HISTORY="${XDG_STATE_HOME:-$HOME/.local/state}/qdeck/clipboard/history.json"
 SCRIPTS="$HOME/.config/eww/scripts"
+BACKEND="$SCRIPTS/qdeck-clipboard.py"
+if [[ ! -f "$BACKEND" ]]; then
+  BACKEND="$HOME/.config/quickshell/src/qdeck-clipboard.py"
+fi
+HISTORY="${XDG_STATE_HOME:-$HOME/.local/state}/qdeck/clipboard/history.json"
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+QUERY_FILE="$STATE_DIR/eww-clip-query"
+FILTER_FILE="$STATE_DIR/eww-clip-filter"
+CLEAR_ARM_TOKEN="$STATE_DIR/eww-clip-clear-arm"
 
 ensure_daemon() {
-  if [[ -x "$BACKEND" ]] && ! pgrep -f "qdeck-clipboard\.py daemon" >/dev/null 2>&1; then
+  if [[ -f "$BACKEND" ]] && ! pgrep -f "qdeck-clipboard\.py daemon" >/dev/null 2>&1; then
     setsid -f python3 "$BACKEND" daemon >/tmp/qdeck-clipboard.log 2>&1 </dev/null
   fi
 }
 
+read_query() { [[ -r "$QUERY_FILE" ]] && cat "$QUERY_FILE" || echo ""; }
+read_filter() {
+  local f="all"
+  [[ -r "$FILTER_FILE" ]] && f=$(tr -d '[:space:]' < "$FILTER_FILE")
+  [[ "$f" == "pinned" ]] && echo "pinned" || echo "all"
+}
+
+lookup_path() {
+  local target="$1"
+  python3 - "$HISTORY" "$target" <<'PY'
+import json, os, sys
+hist, target = sys.argv[1], sys.argv[2]
+if os.path.isfile(hist):
+    try:
+        items = (json.load(open(hist, encoding="utf-8")) or {}).get("items") or []
+        for it in items:
+            if str(it.get("id")) == target:
+                print(it.get("path") or "")
+                break
+    except Exception:
+        pass
+PY
+}
+
 render_json() {
-  python3 - "$HISTORY" <<'PY'
+  local query filter
+  query=$(read_query)
+  filter=$(read_filter)
+  python3 - "$HISTORY" "$query" "$filter" <<'PY'
 import json, os, pathlib, sys, time
 
-path = sys.argv[1]
+path, query, filt = sys.argv[1], sys.argv[2].strip().lower(), sys.argv[3]
 items = []
 if os.path.isfile(path):
     try:
@@ -87,21 +121,25 @@ for it in ordered:
     t = it.get("type", "text")
     iid = str(it.get("id") or "")
     pinned = bool(it.get("pinned", False))
+    if filt == "pinned" and not pinned:
+        continue
     when = ago(it.get("timestamp"))
     if t == "image":
+        thumb = it.get("thumbPath") or it.get("path") or ""
+        img_path = it.get("path") or ""
+        w = it.get("width") or 0
+        h = it.get("height") or 0
+        dims = f"{w}×{h}" if w and h else fmt_size(it.get("sizeBytes"))
+        title = (it.get("title") or os.path.basename(img_path) or "Screenshot").strip()
+        if query and query not in f"{title} {img_path} {dims}".lower():
+            continue
         img_count += 1
         if len(images) < 14:
-            thumb = it.get("thumbPath") or it.get("path") or ""
-            img_path = it.get("path") or ""
             if thumb and not os.path.isfile(thumb):
                 thumb = img_path if os.path.isfile(img_path) else ""
-            w = it.get("width") or 0
-            h = it.get("height") or 0
-            dims = f"{w}×{h}" if w and h else fmt_size(it.get("sizeBytes"))
-            title = (it.get("title") or os.path.basename(img_path) or "Screenshot").strip()
             images.append({
                 "id": iid,
-                "title": title,
+                "title": title.replace("\\", "\\\\"),
                 "thumb": thumb,
                 "path": img_path,
                 "uri": file_uri(img_path),
@@ -110,14 +148,16 @@ for it in ordered:
                 "ago": when,
             })
     elif t == "file":
+        fpath = str(it.get("path") or "")
+        fname = str(it.get("filename") or os.path.basename(fpath) or "File")
+        ext = str(it.get("extension") or os.path.splitext(fname)[1].lstrip(".") or "FILE").upper()[:5]
+        if query and query not in f"{fname} {fpath} {ext}".lower():
+            continue
         file_count += 1
         if len(files) < 20:
-            fpath = str(it.get("path") or "")
-            fname = str(it.get("filename") or os.path.basename(fpath) or "File")
-            ext = str(it.get("extension") or os.path.splitext(fname)[1].lstrip(".") or "FILE").upper()[:5]
             files.append({
                 "id": iid,
-                "filename": fname,
+                "filename": fname.replace("\\", "\\\\"),
                 "ext": ext,
                 "size": fmt_size(it.get("sizeBytes")),
                 "path": fpath,
@@ -126,9 +166,12 @@ for it in ordered:
                 "ago": when,
             })
     else:
+        raw_full = str(it.get("text") or it.get("preview") or "")
+        raw = str(it.get("preview") or raw_full)
+        if query and query not in raw_full.lower():
+            continue
         txt_count += 1
         if len(texts) < 20:
-            raw = str(it.get("preview") or it.get("text") or "")
             preview = " ".join(raw.replace("\r", " ").replace("\n", " ").split())
             if len(preview) > 90:
                 preview = preview[:87] + "…"
@@ -143,7 +186,6 @@ for it in ordered:
             else:
                 lines = int(it.get("lineCount") or 1)
                 tag = f"{lines}L" if lines > 1 else "TEXT"
-            raw_full = str(it.get("text") or it.get("preview") or "")
             texts.append({
                 "id": iid,
                 "preview": preview or "(empty)",
@@ -178,7 +220,7 @@ case "$cmd" in
     ;;
   sync)
     ensure_daemon
-    if [[ -x "$BACKEND" ]]; then
+    if [[ -f "$BACKEND" ]]; then
       python3 "$BACKEND" sync >/dev/null 2>&1 || true
     fi
     push_data
@@ -189,9 +231,46 @@ case "$cmd" in
       image|text|file) eww update clip_tab="$t" >/dev/null 2>&1 || true ;;
     esac
     ;;
+  search)
+    shift || true
+    q="$*"
+    printf '%s' "$q" > "$QUERY_FILE"
+    eww update clip_query="$q" >/dev/null 2>&1 || true
+    push_data
+    ;;
+  toggle-search)
+    cur=$(eww get clip_search_open 2>/dev/null || echo false)
+    if [[ "$cur" == "true" ]]; then
+      rm -f "$QUERY_FILE"
+      eww update clip_search_open=false clip_query="" >/dev/null 2>&1 || true
+      push_data
+    else
+      eww update clip_search_open=true >/dev/null 2>&1 || true
+    fi
+    ;;
+  clear-search)
+    rm -f "$QUERY_FILE"
+    eww update clip_query="" clip_search_open=false >/dev/null 2>&1 || true
+    push_data
+    ;;
+  filter)
+    f="${2:-all}"
+    [[ "$f" == "pinned" ]] || f="all"
+    printf '%s' "$f" > "$FILTER_FILE"
+    eww update clip_filter="$f" >/dev/null 2>&1 || true
+    push_data
+    ;;
+  toggle-filter)
+    cur=$(read_filter)
+    next="pinned"
+    [[ "$cur" == "pinned" ]] && next="all"
+    printf '%s' "$next" > "$FILTER_FILE"
+    eww update clip_filter="$next" >/dev/null 2>&1 || true
+    push_data
+    ;;
   copy)
     id="${2:-}"
-    if [[ -n "$id" && -x "$BACKEND" ]]; then
+    if [[ -n "$id" && -f "$BACKEND" ]]; then
       python3 "$BACKEND" copy "$id" >/dev/null 2>&1 || true
     fi
     "$SCRIPTS/osd.sh" show "󰅍" "Copied" -1 >/dev/null 2>&1 &
@@ -200,26 +279,50 @@ case "$cmd" in
   paste)
     id="${2:-}"
     "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
-    if [[ -n "$id" && -x "$BACKEND" ]]; then
-      python3 "$BACKEND" paste "$id" >/dev/null 2>&1 &
+    if [[ -n "$id" && -f "$BACKEND" ]]; then
+      ( sleep 0.08; python3 "$BACKEND" paste "$id" >/dev/null 2>&1 ) &
     fi
     ;;
   pin)
     id="${2:-}"
-    if [[ -n "$id" && -x "$BACKEND" ]]; then
+    if [[ -n "$id" && -f "$BACKEND" ]]; then
       python3 "$BACKEND" pin "$id" >/dev/null 2>&1 || true
       push_data
     fi
     ;;
   delete)
     id="${2:-}"
-    if [[ -n "$id" && -x "$BACKEND" ]]; then
+    if [[ -n "$id" && -f "$BACKEND" ]]; then
       python3 "$BACKEND" delete "$id" >/dev/null 2>&1 || true
       push_data
     fi
     ;;
+  clear-arm)
+    # Safer two-stage delete: click once to arm (drains back in 2.5s), click again to clear
+    if [[ -r "$CLEAR_ARM_TOKEN" ]]; then
+      rm -f "$CLEAR_ARM_TOKEN"
+      eww update clip_clear_armed=false >/dev/null 2>&1 || true
+      if [[ -f "$BACKEND" ]]; then
+        python3 "$BACKEND" clear >/dev/null 2>&1 || true
+        push_data
+      fi
+    else
+      tok="$$:$(date +%s%N)"
+      echo "$tok" > "$CLEAR_ARM_TOKEN"
+      eww update clip_clear_armed=true >/dev/null 2>&1 || true
+      (
+        sleep 2.5
+        if [[ -r "$CLEAR_ARM_TOKEN" && "$(< "$CLEAR_ARM_TOKEN")" == "$tok" ]]; then
+          rm -f "$CLEAR_ARM_TOKEN"
+          eww update clip_clear_armed=false >/dev/null 2>&1 || true
+        fi
+      ) </dev/null >/dev/null 2>&1 &
+    fi
+    ;;
   clear)
-    if [[ -x "$BACKEND" ]]; then
+    rm -f "$CLEAR_ARM_TOKEN"
+    eww update clip_clear_armed=false >/dev/null 2>&1 || true
+    if [[ -f "$BACKEND" ]]; then
       python3 "$BACKEND" clear >/dev/null 2>&1 || true
       push_data
     fi
@@ -227,28 +330,35 @@ case "$cmd" in
   open-file)
     id="${2:-}"
     "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
-    fpath=$(python3 - "$HISTORY" "$id" <<'PY'
-import json, os, sys
-hist, target = sys.argv[1], sys.argv[2]
-if os.path.isfile(hist):
-    try:
-        items = (json.load(open(hist, encoding="utf-8")) or {}).get("items") or []
-        for it in items:
-            if str(it.get("id")) == target:
-                print(it.get("path") or "")
-                break
-    except Exception:
-        pass
-PY
-)
+    fpath=$(lookup_path "$id")
     if [[ -n "$fpath" && -e "$fpath" ]]; then
       setsid -f xdg-open "$fpath" >/dev/null 2>&1 </dev/null
+    fi
+    ;;
+  reveal)
+    id="${2:-}"
+    "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
+    fpath=$(lookup_path "$id")
+    if [[ -n "$fpath" && -e "$fpath" ]]; then
+      if command -v nautilus >/dev/null 2>&1; then
+        setsid -f nautilus --select "$fpath" >/dev/null 2>&1 </dev/null
+      else
+        setsid -f xdg-open "$(dirname "$fpath")" >/dev/null 2>&1 </dev/null
+      fi
+    fi
+    ;;
+  annotate)
+    id="${2:-}"
+    "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
+    fpath=$(lookup_path "$id")
+    if [[ -n "$fpath" && -f "$fpath" && "$(command -v swappy || true)" != "" ]]; then
+      setsid -f swappy -f "$fpath" >/dev/null 2>&1 </dev/null
     fi
     ;;
   drop)
     shift || true
     payload="$*"
-    if [[ -n "$payload" && -x "$BACKEND" ]]; then
+    if [[ -n "$payload" && -f "$BACKEND" ]]; then
       python3 - "$BACKEND" "$payload" <<'PY'
 import os, subprocess, sys, urllib.parse
 
@@ -273,7 +383,7 @@ PY
       sleep 0.25
       qdeck screenshot clipboard region >/dev/null 2>&1 || grim -g "$(slurp)" - | wl-copy
       sleep 0.4
-      if [[ -x "$BACKEND" ]]; then
+      if [[ -f "$BACKEND" ]]; then
         python3 "$BACKEND" sync >/dev/null 2>&1 || true
       fi
       push_data

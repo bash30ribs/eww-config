@@ -1,0 +1,16 @@
+;; ============================================================================
+;; Transparent Click-Outside Dismiss Backdrop Layer
+;; Opened immediately beneath any popup/drawer/powermenu so clicking outside
+;; dismisses cleanly without relying solely on auto-close timers.
+;; ============================================================================
+
+(defwindow popup_backdrop
+  :monitor 0
+  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "100%" :anchor "top left")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :class "popup-backdrop"
+    :onclick "~/.config/eww/scripts/popup.sh close-all"
+    (box)))

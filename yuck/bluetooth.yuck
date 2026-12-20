@@ -9,9 +9,15 @@
         (label :class "card-title" :halign "start" :text "Bluetooth")
         (label :class "card-sub" :halign "start" :text {bluetooth.powered ? "${bluetooth.connected} connected" : "Off"}))
       (box)
-      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
-        (button :class "nav-btn" :visible {bluetooth.powered}
-          :onclick "~/.config/eww/scripts/bluetooth.sh scan &" "󰑐")
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
+        (button :class {bt_scanning ? "scan-progress-pill" : "nav-btn"} :visible {bluetooth.powered}
+          :active {!bt_scanning}
+          :onclick "~/.config/eww/scripts/bluetooth.sh scan &"
+          (box :orientation "v" :space-evenly false :valign "center"
+            (label :visible {!bt_scanning} :text "󰑐")
+            (label :class "scan-label" :visible bt_scanning :text "Scanning")
+            (box :class "scan-track" :visible bt_scanning
+              (box :class "scan-fill-bt"))))
         (button :class {bluetooth.powered ? "pill-btn active" : "pill-btn"}
           :onclick "~/.config/eww/scripts/bluetooth.sh toggle &"
           (label :text {bluetooth.powered ? "On" : "Off"}))))
@@ -32,7 +38,7 @@
 
 (defwindow popup_bluetooth
   :monitor 0
-  :geometry (geometry :x "35px" :y "8px" :width "276px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "276px" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"

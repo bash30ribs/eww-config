@@ -44,6 +44,31 @@ print(json.dumps(devs))
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
+  listen)
+    get_state
+    if command -v dbus-monitor >/dev/null 2>&1; then
+      exec 3< <(exec dbus-monitor --system "type='signal',sender='org.bluez'" 2>/dev/null)
+      MON_PID=$!
+      trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
+      last_emit=0
+      while read -r line <&3; do
+        case "$line" in
+          *"PropertiesChanged"*|*"InterfacesAdded"*|*"InterfacesRemoved"*)
+            now=$(date +%s)
+            if (( now - last_emit >= 1 )); then
+              last_emit="$now"
+              get_state
+            fi
+            ;;
+        esac
+      done
+    else
+      while true; do
+        sleep 6
+        get_state
+      done
+    fi
+    ;;
   toggle)
     if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
       bluetoothctl power off >/dev/null 2>&1 || true
@@ -63,7 +88,8 @@ case "$cmd" in
     eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
     ;;
   scan)
+    eww update bt_scanning=true >/dev/null 2>&1 || true
     timeout 6 bluetoothctl scan on >/dev/null 2>&1 || true
-    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    eww update bluetooth="$(get_state)" bt_scanning=false >/dev/null 2>&1 || true
     ;;
 esac

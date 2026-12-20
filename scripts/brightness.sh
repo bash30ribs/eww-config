@@ -38,6 +38,26 @@ get_state() {
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
+  listen)
+    get_state
+    if command -v udevadm >/dev/null 2>&1; then
+      exec 3< <(exec udevadm monitor --udev --subsystem-match=backlight 2>/dev/null)
+      MON_PID=$!
+      trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
+      while read -r line <&3; do
+        case "$line" in
+          UDEV*backlight*)
+            get_state
+            ;;
+        esac
+      done
+    else
+      while true; do
+        sleep 3
+        get_state
+      done
+    fi
+    ;;
   set)
     target="${2:-50}"
     (( target < 1 )) && target=1

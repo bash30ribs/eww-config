@@ -9,9 +9,15 @@
         (label :class "card-title" :halign "start" :text "Wi-Fi")
         (label :class "card-sub" :halign "start" :text {network.connected ? "${network.ssid} · ${network.ip}" : (network.enabled ? "Not connected" : "Off")}))
       (box)
-      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
-        (button :class "nav-btn" :visible {network.enabled}
-          :onclick "~/.config/eww/scripts/network.sh scan &" "󰑐")
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
+        (button :class {net_scanning ? "scan-progress-pill" : "nav-btn"} :visible {network.enabled}
+          :active {!net_scanning}
+          :onclick "~/.config/eww/scripts/network.sh scan &"
+          (box :orientation "v" :space-evenly false :valign "center"
+            (label :visible {!net_scanning} :text "󰑐")
+            (label :class "scan-label" :visible net_scanning :text "Scanning")
+            (box :class "scan-track" :visible net_scanning
+              (box :class "scan-fill"))))
         (button :class {network.enabled ? "pill-btn active" : "pill-btn"}
           :onclick "~/.config/eww/scripts/network.sh toggle &"
           (label :text {network.enabled ? "On" : "Off"}))))
@@ -42,7 +48,7 @@
 
 (defwindow popup_network
   :monitor 0
-  :geometry (geometry :x "55px" :y "8px" :width "292px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "292px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-popup"

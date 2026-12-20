@@ -41,7 +41,7 @@
 
 (defwindow popup_audio
   :monitor 0
-  :geometry (geometry :x "80px" :y "8px" :width "290px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "290px" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"

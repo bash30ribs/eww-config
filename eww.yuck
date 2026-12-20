@@ -1,35 +1,47 @@
 ;; ============================================================================
-;; Eww Root Configuration — Minimal Monochrome #090909ff Notch Shell
+;; Eww Root Configuration — Monochrome #000000 Notch Shell (Event-Driven)
 ;; ============================================================================
 
 ;; Core state variables
 (defvar bar_expanded false)
+(defvar bar_style "notch")
+(defvar bar_theme "obsidian")
 (defvar active_popup "")
 (defvar pm_tab "session")
 (defvar clip_tab "image")
+(defvar clip_query "")
+(defvar clip_filter "all")
+(defvar clip_search_open false)
+(defvar clip_clear_armed false)
+(defvar net_scanning false)
+(defvar bt_scanning false)
 (defvar clip_data '{"images":[],"texts":[],"files":[],"image_count":0,"text_count":0,"file_count":0}')
 (defvar wifi_selected "")
 (defvar wifi_pass "")
 (defvar osd_icon "󰕾")
 (defvar osd_label "")
 (defvar osd_pct -1)
-
-;; Live data sources (real system backends, zero mock data)
-(defpoll time_hm  :interval "5s"  :initial "00:00" "date '+%H:%M'")
-(defpoll time_day :interval "30s" :initial "Day"   "date '+%A'")
-
-(deflisten workspaces :initial "[]" "~/.config/eww/scripts/workspaces.sh listen")
-(defpoll sysinfo    :interval "2s"  :initial '{"cpu":0,"ram_pct":0,"ram_gb":"0.0","temp":0,"profile":"balanced","profile_label":"BALANCED","uptime":"","peak_name":"","peak_cpu":"","keep_awake":false,"blur":true,"dnd":false}' "~/.config/eww/scripts/sysinfo.sh get")
-(defpoll audio      :interval "2s"  :initial '{"vol":0,"muted":false,"mic_muted":false,"icon":"󰕾","sinks":[]}' "~/.config/eww/scripts/audio.sh get")
-(defpoll brightness :interval "3s"  :initial '{"pct":50,"name":"eDP-1","mode":"1920x1200","hz":60,"min_hz":60,"max_hz":60,"has_high_hz":false}' "~/.config/eww/scripts/brightness.sh get")
-(defpoll battery    :interval "10s" :initial '{"pct":100,"status":"Full","charging":false,"health":100,"cycles":0,"rate":"-","eta":"-","source":"AC"}' "~/.config/eww/scripts/battery.sh")
-(defpoll network    :interval "6s"  :initial '{"enabled":true,"connected":false,"ssid":"","signal":0,"ip":"","icon":"󰤭","networks":[]}' "~/.config/eww/scripts/network.sh get")
-(defpoll bluetooth  :interval "6s"  :initial '{"powered":false,"connected":0,"icon":"󰂲","devices":[]}' "~/.config/eww/scripts/bluetooth.sh get")
-(defpoll cal_data   :interval "60s" :initial '{"year":2026,"month":12,"month_label":"","today_weekday":"","today_day_num":"1","today_month":"","today_year":"2026","today_date":"","is_current":true,"week_num":"W01","day_of_year":1,"days_left_label":"","year_pct":0,"weeks":[]}' "~/.config/eww/scripts/calendar.sh get")
 (defvar pm_themes "[]")
 (defvar pm_wallpapers "[]")
 
+;; Lightweight clock polls
+(defpoll time_hm  :interval "5s"  :initial "00:00" "date '+%H:%M'")
+(defpoll time_day :interval "30s" :initial "Day"   "date '+%A'")
+(defpoll cal_data :interval "60s" :initial '{"year":2026,"month":12,"month_label":"","today_weekday":"","today_day_num":"1","today_month":"","today_year":"2026","today_date":"","is_current":true,"week_num":"W01","day_of_year":1,"days_left_label":"","year_pct":0,"weeks":[]}' "~/.config/eww/scripts/calendar.sh get")
+
+;; Event-driven deflisten streams (zero needless polling forks)
+(deflisten workspaces :initial "[]" "~/.config/eww/scripts/workspaces.sh listen")
+(deflisten active_win :initial '{"title":"","class":"","submap":"","has_title":false}' "~/.config/eww/scripts/workspaces.sh win-listen")
+(deflisten media      :initial '{"active":false,"pill_active":false,"playing":false,"status":"Stopped","player":"","app_glyph":"󰝚","title":"","artist":"","album":"","short_title":"","title_markup":"","art":"","accent":"#f7f7fa","pos":0,"len":0,"pct":0,"pos_str":"0:00","len_str":"0:00"}' "~/.config/eww/scripts/media.sh listen")
+(deflisten sysinfo    :initial '{"cpu":0,"ram_pct":0,"ram_gb":"0.0","temp":0,"profile":"balanced","profile_label":"BALANCED","uptime":"","peak_name":"-","peak_cpu":"0.0%","keep_awake":false,"blur":true,"dnd":false}' "~/.config/eww/scripts/sysinfo.sh listen")
+(deflisten audio      :initial '{"vol":0,"muted":false,"mic_muted":false,"icon":"󰕾","sinks":[]}' "~/.config/eww/scripts/audio.sh listen")
+(deflisten brightness :initial '{"pct":50,"name":"eDP-1","mode":"1920×1200","hz":60,"min_hz":60,"max_hz":60,"has_high_hz":false}' "~/.config/eww/scripts/brightness.sh listen")
+(deflisten battery    :initial '{"pct":100,"status":"Full","charging":false,"level":"normal","health":100,"cycles":0,"cycles_label":"N/A","rate":"-","eta":"-","source":"AC"}' "~/.config/eww/scripts/battery.sh listen")
+(deflisten network    :initial '{"enabled":true,"connected":false,"ssid":"","signal":0,"ip":"","icon":"󰤭","networks":[]}' "~/.config/eww/scripts/network.sh listen")
+(deflisten bluetooth  :initial '{"powered":false,"connected":0,"icon":"󰂲","devices":[]}' "~/.config/eww/scripts/bluetooth.sh listen")
+
 ;; Modules
+(include "./yuck/backdrop.yuck")
 (include "./yuck/bar.yuck")
 (include "./yuck/calendar.yuck")
 (include "./yuck/control_center.yuck")
@@ -38,6 +50,7 @@
 (include "./yuck/battery.yuck")
 (include "./yuck/network.yuck")
 (include "./yuck/bluetooth.yuck")
+(include "./yuck/media.yuck")
 (include "./yuck/powermenu.yuck")
 (include "./yuck/clipboard.yuck")
 (include "./yuck/osd.yuck")

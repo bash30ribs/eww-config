@@ -1,0 +1,47 @@
+;; ============================================================================
+;; Minimal Monochrome Media / Now Playing Popup (playerctl MPRIS)
+;; ============================================================================
+
+(defwidget media_popup []
+  (box :class "popup-card media-card" :orientation "v" :space-evenly false :spacing 12
+    (box :visible {!media.active} :orientation "v" :space-evenly false :spacing 4 :halign "center"
+      (label :class "clip-empty" :text "Nothing playing"))
+
+    (box :visible {media.active} :orientation "v" :space-evenly false :spacing 12
+      (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
+        (box :class "media-art"
+          :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
+          (label :class "media-art-fallback" :visible {media.art == ""} :text {media.app_glyph}))
+        (box :orientation "v" :space-evenly false :hexpand true :valign "center"
+          (label :class "media-title" :halign "start" :limit-width 24 :text {media.title})))
+
+      ;; Progress scrubber (album accent tint)
+      (box :orientation "v" :space-evenly false :spacing 4
+        (scale :class "mono-scale media-scale" :hexpand true :min 0 :max 101 :value {media.pct}
+          :css "highlight { background-color: ${media.accent}; }"
+          :onchange "~/.config/eww/scripts/media.sh seek {}")
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text {media.pos_str})
+          (box)
+          (label :class "meta-text" :halign "end" :text {media.len_str})))
+
+      ;; Playback Controls
+      (box :orientation "h" :space-evenly false :spacing 14 :halign "center" :valign "center"
+        (button :class "media-btn" :tooltip "Previous"
+          :onclick "~/.config/eww/scripts/media.sh prev" "󰒮")
+        (button :class "media-play-btn" :tooltip {media.playing ? "Pause" : "Play"}
+          :onclick "~/.config/eww/scripts/media.sh toggle"
+          {media.playing ? "󰏤" : "󰐊"})
+        (button :class "media-btn" :tooltip "Next"
+          :onclick "~/.config/eww/scripts/media.sh next" "󰒭")))))
+
+(defwindow popup_media
+  :monitor 0
+  :geometry (geometry :x "0px" :y "8px" :width "318px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (media_popup)))

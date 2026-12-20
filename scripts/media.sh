@@ -1,0 +1,319 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+ART_FILE="$STATE_DIR/eww-media-art"
+ART_URL_FILE="$STATE_DIR/eww-media-art.url"
+ART_ACCENT_FILE="$STATE_DIR/eww-media-art.accent"
+MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
+PAUSE_GRACE_SEC=6
+
+run_py() {
+  local mode="$1"
+  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" <<'PY'
+import colorsys, html, json, os, select, signal, subprocess, sys, time, urllib.parse, urllib.request
+
+mode, art_file, art_url_file, accent_file, open_flag, grace_s = sys.argv[1:7]
+grace_sec = float(grace_s)
+
+EMPTY = {
+    "active": False,
+    "pill_active": False,
+    "playing": False,
+    "status": "Stopped",
+    "player": "",
+    "app_glyph": "󰝚",
+    "title": "",
+    "artist": "",
+    "album": "",
+    "short_title": "",
+    "title_markup": "",
+    "art": "",
+    "accent": "#f7f7fa",
+    "pos": 0,
+    "len": 0,
+    "pct": 0,
+    "pos_str": "0:00",
+    "len_str": "0:00",
+}
+
+APP_GLYPHS = (
+    ("spotify", "󰓋"),
+    ("brave", "󰖠"),
+    ("firefox", "󰈹"),
+    ("chrome", "󰊹"),
+    ("chromium", "󰊹"),
+    ("youtube", "󰗃"),
+    ("vlc", "󰖀"),
+    ("mpv", "󰕼"),
+    ("lastwave", "󰎈"),
+)
+
+def app_glyph_for(player):
+    s = (player or "").lower()
+    for key, glyph in APP_GLYPHS:
+        if key in s:
+            return glyph
+    return "󰝚"
+
+def fmt_sec(s):
+    s = max(0, int(s))
+    m, sec = divmod(s, 60)
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+def extract_accent(path):
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB").resize((32, 32))
+        pixels = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
+        best_score, best_h, best_s = -1.0, 0.0, 0.0
+        for r, g, b in pixels:
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            score = s * (1.0 - abs(v - 0.58))
+            if v > 0.20 and score > best_score:
+                best_score, best_h, best_s = score, h, s
+        if best_score < 0.08:
+            return "#f7f7fa"
+        rr, gg, bb = colorsys.hsv_to_rgb(best_h, min(0.72, max(0.32, best_s)), 0.94)
+        return f"#{int(rr*255):02x}{int(gg*255):02x}{int(bb*255):02x}"
+    except Exception:
+        return "#f7f7fa"
+
+def fetch_art_and_accent(art_url):
+    if not art_url:
+        return "", "#f7f7fa"
+    if art_url.startswith("file://"):
+        p = urllib.parse.unquote(urllib.parse.urlparse(art_url).path)
+        if os.path.isfile(p):
+            return p, extract_accent(p)
+        return "", "#f7f7fa"
+    if art_url.startswith(("http://", "https://")):
+        prev = ""
+        if os.path.isfile(art_url_file):
+            try:
+                prev = open(art_url_file, encoding="utf-8").read().strip()
+            except Exception:
+                pass
+        if prev == art_url and os.path.isfile(art_file):
+            acc = "#f7f7fa"
+            if os.path.isfile(accent_file):
+                try:
+                    acc = open(accent_file, encoding="utf-8").read().strip() or "#f7f7fa"
+                except Exception:
+                    pass
+            return art_file, acc
+        try:
+            req = urllib.request.Request(art_url, headers={"User-Agent": "eww-media/1.0"})
+            with urllib.request.urlopen(req, timeout=2.5) as r:
+                data = r.read(2 * 1024 * 1024)
+            if data:
+                tmp = art_file + ".tmp"
+                with open(tmp, "wb") as f:
+                    f.write(data)
+                os.replace(tmp, art_file)
+                acc = extract_accent(art_file)
+                with open(art_url_file, "w", encoding="utf-8") as f:
+                    f.write(art_url)
+                with open(accent_file, "w", encoding="utf-8") as f:
+                    f.write(acc)
+                return art_file, acc
+        except Exception:
+            return "", "#f7f7fa"
+    return "", "#f7f7fa"
+
+grace_until = 0.0
+was_playing = False
+
+def query_state():
+    global grace_until, was_playing
+    now = time.monotonic()
+    try:
+        status = subprocess.run(
+            ["playerctl", "status"], capture_output=True, text=True, timeout=1.0
+        ).stdout.strip()
+        if status not in ("Playing", "Paused"):
+            was_playing = False
+            grace_until = 0.0
+            return EMPTY
+        fmt = "{{playerName}}\t{{title}}\t{{artist}}\t{{album}}\t{{mpris:artUrl}}\t{{mpris:length}}\t{{position}}"
+        raw = subprocess.run(
+            ["playerctl", "metadata", "--format", fmt], capture_output=True, text=True, timeout=1.0
+        ).stdout.rstrip("\n")
+        parts = raw.split("\t")
+        while len(parts) < 7:
+            parts.append("")
+        player, title, artist, album, art_url, length_us, pos_us = parts[:7]
+
+        # Match NowBarPill.qml clean title/artist fallback rules
+        clean_title = title.strip()
+        clean_artist = artist.strip()
+        if clean_artist == "Unknown Artist":
+            clean_artist = ""
+        display_title = clean_title if (clean_title and clean_title != "Unknown Title") else (clean_artist or "Music")
+        if not clean_title and not clean_artist:
+            was_playing = False
+            grace_until = 0.0
+            return EMPTY
+
+        def to_sec(v):
+            try:
+                return float(v) / 1_000_000.0
+            except Exception:
+                return 0.0
+
+        playing = (status == "Playing")
+        if playing:
+            grace_until = 0.0
+            was_playing = True
+        elif was_playing:
+            # Transitioned Playing -> Paused: arm 6s pause grace timer (matches NowBarPill.qml)
+            grace_until = now + grace_sec
+            was_playing = False
+
+        popup_open = os.path.exists(open_flag)
+        pill_active = playing or popup_open or (now < grace_until)
+
+        dur = to_sec(length_us)
+        pos = to_sec(pos_us)
+        pct = max(0, min(100, round(pos * 100 / dur))) if dur > 0 else 0
+        art_path, accent = fetch_art_and_accent(art_url)
+
+        safe_title = display_title.replace("\\", "\\\\")
+        safe_artist = clean_artist.replace("\\", "\\\\")
+        safe_album = album.strip().replace("\\", "\\\\")
+        short = safe_title if len(safe_title) <= 22 else safe_title[:20] + "…"
+        # Progressive album-accent glow sweep across the song title via Pango markup
+        raw_short = display_title if len(display_title) <= 22 else display_title[:20] + "…"
+        if playing and dur > 0:
+            split_idx = max(0, min(len(raw_short), round(len(raw_short) * pct / 100.0)))
+            played_txt = html.escape(raw_short[:split_idx])
+            rest_txt = html.escape(raw_short[split_idx:])
+            markup = ""
+            if played_txt:
+                markup += f'<span foreground="{accent}" weight="semibold">{played_txt}</span>'
+            if rest_txt:
+                markup += f'<span foreground="#f7f7fa" weight="medium">{rest_txt}</span>'
+        else:
+            dim = "#f7f7fa" if playing else "#c7c7cc"
+            markup = f'<span foreground="{dim}" weight="medium">{html.escape(raw_short)}</span>'
+
+        return {
+            "active": True,
+            "pill_active": pill_active,
+            "playing": playing,
+            "status": status,
+            "player": player,
+            "app_glyph": app_glyph_for(player),
+            "title": safe_title,
+            "artist": safe_artist,
+            "album": safe_album,
+            "short_title": short,
+            "title_markup": markup,
+            "art": art_path,
+            "accent": accent,
+            "pos": int(pos),
+            "len": int(dur),
+            "pct": pct,
+            "pos_str": fmt_sec(pos),
+            "len_str": fmt_sec(dur),
+        }
+    except Exception:
+        return EMPTY
+
+if mode == "get":
+    print(json.dumps(query_state()), flush=True)
+    sys.exit(0)
+
+stop = False
+proc = None
+
+def _stop(*_):
+    global stop, proc
+    stop = True
+    if proc and proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+
+signal.signal(signal.SIGTERM, _stop)
+signal.signal(signal.SIGINT, _stop)
+
+def emit():
+    st = query_state()
+    print(json.dumps(st), flush=True)
+    return st
+
+last = emit()
+
+try:
+    proc = subprocess.Popen(
+        ["playerctl", "-F", "metadata", "--format", "{{status}}|{{title}}|{{artist}}"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    fd = proc.stdout.fileno()
+    while not stop and proc.poll() is None:
+        now = time.monotonic()
+        popup_open = os.path.exists(open_flag)
+        # Tick every 1s only while Playing + popup_media open (or wake when 6s pause grace expires)
+        if last.get("playing") and popup_open:
+            timeout = 1.0
+        elif grace_until > now:
+            timeout = max(0.1, grace_until - now + 0.05)
+        elif last.get("playing"):
+            # Refresh ~every 1.5s so the progressive glow sweeps smoothly across the title
+            timeout = 1.5
+        else:
+            timeout = 15.0
+        r, _, _ = select.select([fd], [], [], timeout)
+        if r:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            last = emit()
+        else:
+            last = emit()
+finally:
+    if proc and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=1.0)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+PY
+}
+
+cmd="${1:-get}"
+case "$cmd" in
+  get) run_py get ;;
+  listen) run_py listen ;;
+  toggle)
+    playerctl play-pause >/dev/null 2>&1 || true
+    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    ;;
+  next)
+    playerctl next >/dev/null 2>&1 || true
+    sleep 0.15
+    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    ;;
+  prev)
+    playerctl previous >/dev/null 2>&1 || true
+    sleep 0.15
+    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    ;;
+  seek)
+    pct="${2:-0}"
+    len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
+    if [[ "$len_us" =~ ^[0-9]+$ && "$len_us" -gt 0 ]]; then
+      target=$(awk -v p="$pct" -v l="$len_us" 'BEGIN { if (p<0) p=0; if (p>100) p=100; printf "%.1f", (l / 1e6) * (p / 100.0) }')
+      playerctl position "$target" >/dev/null 2>&1 || true
+    fi
+    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    ;;
+esac

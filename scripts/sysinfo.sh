@@ -2,29 +2,87 @@
 set -euo pipefail
 
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
-CPU_FILE="$STATE_DIR/eww-cpu-prev"
+CPU_STATE="$STATE_DIR/eww-cpu-prev.json"
 KA_PID_FILE="$STATE_DIR/eww-keepawake.pid"
 DND_FILE="$HOME/.local/state/quickshell/notifications.json"
 
-get_cpu() {
-  local line user nice sys idle iowait irq softirq steal
-  read -r _ user nice sys idle iowait irq softirq steal _ < /proc/stat
-  local total=$(( user + nice + sys + idle + iowait + irq + softirq + steal ))
-  local busy=$(( total - idle - iowait ))
-  local pct=0
-  if [[ -r "$CPU_FILE" ]]; then
-    local p_total p_busy
-    read -r p_total p_busy < "$CPU_FILE" || true
-    local dt=$(( total - ${p_total:-0} ))
-    local db=$(( busy - ${p_busy:-0} ))
-    if [[ "$dt" -gt 0 ]]; then
-      pct=$(( db * 100 / dt ))
-    fi
-  fi
-  printf '%s %s\n' "$total" "$busy" > "$CPU_FILE"
-  (( pct < 0 )) && pct=0
-  (( pct > 100 )) && pct=100
-  echo "$pct"
+get_cpu_and_peak() {
+  python3 - "$CPU_STATE" <<'PY'
+import json, os, sys, tempfile
+
+state_path = sys.argv[1]
+
+with open("/proc/stat", "r", encoding="utf-8") as f:
+    parts = [int(x) for x in f.readline().split()[1:]]
+total = sum(parts)
+idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+busy = total - idle
+
+cur_procs = {}
+for name in os.listdir("/proc"):
+    if not name.isdigit():
+        continue
+    try:
+        with open(f"/proc/{name}/stat", "r", encoding="utf-8") as f:
+            s = f.read()
+        lp = s.find("(")
+        rp = s.rfind(")")
+        if lp == -1 or rp == -1:
+            continue
+        comm = s[lp + 1 : rp]
+        fields = s[rp + 2 :].split()
+        # fields[11]=utime, fields[12]=stime (1-based indices 14,15 in proc manpage)
+        ticks = int(fields[11]) + int(fields[12])
+        cur_procs[name] = [comm, ticks]
+    except Exception:
+        continue
+
+prev = {}
+if os.path.isfile(state_path):
+    try:
+        with open(state_path, "r", encoding="utf-8") as f:
+            prev = json.load(f)
+    except Exception:
+        prev = {}
+
+cpu_pct = 0
+peak_name = "-"
+peak_pct = 0.0
+
+p_total = int(prev.get("total", 0) or 0)
+p_busy = int(prev.get("busy", 0) or 0)
+p_procs = prev.get("procs") or {}
+
+dt = total - p_total
+db = busy - p_busy
+if p_total > 0 and dt > 0:
+    cpu_pct = max(0, min(100, round(db * 100 / dt)))
+    best_delta = 0
+    for pid, (comm, ticks) in cur_procs.items():
+        if pid in p_procs and p_procs[pid][0] == comm:
+            d = ticks - int(p_procs[pid][1])
+            if d > best_delta:
+                best_delta = d
+                peak_name = comm
+    if best_delta > 0:
+        peak_pct = min(100.0, best_delta * 100.0 / dt)
+
+# Atomic state write
+try:
+    d = os.path.dirname(state_path) or "/tmp"
+    fd, tmp = tempfile.mkstemp(prefix=".eww-cpu-", dir=d)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"total": total, "busy": busy, "procs": cur_procs}, f)
+    os.replace(tmp, state_path)
+except Exception:
+    pass
+
+print(json.dumps({
+    "cpu": cpu_pct,
+    "peak_name": peak_name,
+    "peak_cpu": f"{peak_pct:.1f}%",
+}))
+PY
 }
 
 get_temp() {
@@ -73,8 +131,169 @@ is_dnd() {
 
 cmd="${1:-get}"
 case "$cmd" in
+  listen)
+    # Single persistent Python loop: scans /proc/[pid]/stat only when popup_cc is open
+    CC_OPEN_FLAG="$STATE_DIR/eww-cc-open"
+    exec python3 - "$CPU_STATE" "$KA_PID_FILE" "$DND_FILE" "$CC_OPEN_FLAG" <<'PY'
+import glob, json, os, subprocess, sys, time
+
+cpu_state_path, ka_pid_file, dnd_file, cc_open_flag = sys.argv[1:5]
+prev_total = 0
+prev_busy = 0
+prev_procs = {}
+last_peak_name = "-"
+last_peak_cpu = "0.0%"
+
+def read_cpu(scan_procs):
+    global prev_total, prev_busy, prev_procs, last_peak_name, last_peak_cpu
+    with open("/proc/stat", "r", encoding="utf-8") as f:
+        parts = [int(x) for x in f.readline().split()[1:]]
+    total = sum(parts)
+    idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+    busy = total - idle
+    cpu_pct = 0
+    dt, db = total - prev_total, busy - prev_busy
+    if prev_total > 0 and dt > 0:
+        cpu_pct = max(0, min(100, round(db * 100 / dt)))
+    prev_total, prev_busy = total, busy
+
+    if not scan_procs:
+        return cpu_pct, last_peak_name, last_peak_cpu
+
+    cur_procs = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "r", encoding="utf-8") as f:
+                s = f.read()
+            lp, rp = s.find("("), s.rfind(")")
+            if lp == -1 or rp == -1:
+                continue
+            comm = s[lp + 1 : rp]
+            fields = s[rp + 2 :].split()
+            cur_procs[name] = (comm, int(fields[11]) + int(fields[12]))
+        except Exception:
+            continue
+    if prev_procs and dt > 0:
+        best = 0
+        pk_name = "-"
+        for pid, (comm, ticks) in cur_procs.items():
+            old = prev_procs.get(pid)
+            if old and old[0] == comm:
+                d = ticks - old[1]
+                if d > best:
+                    best = d
+                    pk_name = comm
+        pk_pct = min(100.0, best * 100.0 / dt) if best > 0 else 0.0
+        last_peak_name, last_peak_cpu = pk_name, f"{pk_pct:.1f}%"
+    prev_procs = cur_procs
+    return cpu_pct, last_peak_name, last_peak_cpu
+
+def read_mem():
+    mt = ma = 0
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("MemTotal:"):
+                mt = int(line.split()[1])
+            elif line.startswith("MemAvailable:"):
+                ma = int(line.split()[1])
+            if mt and ma:
+                break
+    used = max(0, mt - ma)
+    pct = (used * 100 // mt) if mt > 0 else 0
+    return pct, f"{used / 1048576:.1f}"
+
+def read_temp():
+    fallback = 0
+    for tz in sorted(glob.glob("/sys/class/thermal/thermal_zone*")):
+        try:
+            with open(os.path.join(tz, "type"), "r") as f:
+                tname = f.read().strip()
+            with open(os.path.join(tz, "temp"), "r") as f:
+                val = int(f.read().strip()) // 1000
+            if tname == "x86_pkg_temp":
+                return val
+            if fallback == 0 and val > 0:
+                fallback = val
+        except Exception:
+            continue
+    return fallback
+
+def read_uptime():
+    try:
+        with open("/proc/uptime", "r") as f:
+            secs = int(float(f.read().split()[0]))
+        d, rem = divmod(secs, 86400)
+        h, rem = divmod(rem, 3600)
+        m = rem // 60
+        parts = []
+        if d: parts.append(f"{d}d")
+        if h: parts.append(f"{h}h")
+        if m or not parts: parts.append(f"{m}m")
+        return " ".join(parts)
+    except Exception:
+        return ""
+
+def run_cmd(args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=1.5).stdout.strip()
+    except Exception:
+        return ""
+
+def is_ka():
+    try:
+        with open(ka_pid_file) as f:
+            pid = int(f.read().strip())
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+def is_dnd():
+    try:
+        with open(dnd_file) as f:
+            return bool(json.load(f).get("dnd") is True)
+    except Exception:
+        return False
+
+# Refresh slower external states only when popup_cc is open or every ~20s
+cached_profile, cached_blur = "balanced", True
+tick = 0
+while True:
+    cc_open = os.path.exists(cc_open_flag)
+    cpu, pk_name, pk_cpu = read_cpu(cc_open)
+    ram_pct, ram_gb = read_mem()
+    temp = read_temp()
+    if cc_open or tick % 10 == 0:
+        p = run_cmd(["powerprofilesctl", "get"]) or "balanced"
+        cached_profile = p
+        b = run_cmd(["hyprctl", "getoption", "decoration:blur:enabled"])
+        cached_blur = ("int: 1" in b)
+    plabel = "SAVER" if cached_profile == "power-saver" else ("TURBO" if cached_profile == "performance" else "BALANCED")
+    print(json.dumps({
+        "cpu": cpu,
+        "ram_pct": ram_pct,
+        "ram_gb": ram_gb,
+        "temp": temp,
+        "profile": cached_profile,
+        "profile_label": plabel,
+        "uptime": read_uptime(),
+        "peak_name": pk_name,
+        "peak_cpu": pk_cpu,
+        "keep_awake": is_ka(),
+        "blur": cached_blur,
+        "dnd": is_dnd(),
+    }), flush=True)
+    tick += 1
+    time.sleep(2.0)
+PY
+    ;;
   get)
-    cpu=$(get_cpu)
+    cpu_json=$(get_cpu_and_peak)
+    cpu=$(jq -r '.cpu' <<< "$cpu_json")
+    peak_name=$(jq -r '.peak_name' <<< "$cpu_json")
+    peak_cpu=$(jq -r '.peak_cpu' <<< "$cpu_json")
     mem_total=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
     mem_avail=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
     mem_used=$(( mem_total - mem_avail ))
@@ -88,7 +307,6 @@ case "$cmd" in
       performance) profile_label="TURBO" ;;
     esac
     uptime_str=$(uptime -p 2>/dev/null | sed -E 's/^up //; s/ hours?/h/g; s/ minutes?/m/g; s/ days?/d/g; s/,//g' || echo "")
-    read -r peak_name peak_cpu < <(ps -eo comm,%cpu --sort=-%cpu --no-headers 2>/dev/null | head -n 1 || echo "- 0.0")
     ka=$(is_keepawake)
     blur=$(is_blur)
     dnd=$(is_dnd)
@@ -101,7 +319,7 @@ case "$cmd" in
       --arg profile_label "$profile_label" \
       --arg uptime "$uptime_str" \
       --arg peak_name "${peak_name:--}" \
-      --arg peak_cpu "${peak_cpu:-0.0}%" \
+      --arg peak_cpu "${peak_cpu:-0.0%}" \
       --argjson keep_awake "$ka" \
       --argjson blur "$blur" \
       --argjson dnd "$dnd" \

@@ -6,3 +6,6 @@
 *~
 .DS_Store
 __pycache__/
+bar-style
+theme-preset
+battery-cycles

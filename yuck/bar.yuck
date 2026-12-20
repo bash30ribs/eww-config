@@ -1,5 +1,6 @@
 ;; ============================================================================
 ;; Flush Apple-Style Black Notch Bar (Time Only at Rest, Expands on Hover)
+;; Supports live bar_style switching: notch | island | compact
 ;; ============================================================================
 
 (defwidget bar_workspaces []
@@ -15,14 +16,49 @@
           :onclick "~/.config/eww/scripts/workspaces.sh switch ${ws.id}"
           (label :valign "center" :halign "center" :visible {ws.active} :text "✦"))))))
 
+;; Borderless Now Playing slot — 18×18 album art + song name with progressive glow sweep
+;; - Left-click art = play/pause · Left-click title = toggle popup
+;; - Middle-click = play/pause · Right-click = next
+;; - Scroll up = next · Scroll down = previous · Hover = preview popup (1.3s close)
+;; - 6s pause grace before hiding
+(defwidget bar_media_pill []
+  (eventbox
+    :visible {media.pill_active}
+    :valign "center"
+    :cursor "pointer"
+    :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
+    :onscroll "~/.config/eww/scripts/media.sh $([ '{}' = 'up' ] && echo next || echo prev)"
+    :onclick "~/.config/eww/scripts/popup.sh toggle media"
+    :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
+    :onrightclick "~/.config/eww/scripts/media.sh next"
+    :timeout "1s"
+    (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :spacing 6 :valign "center"
+      (eventbox
+        :valign "center"
+        :cursor "pointer"
+        :onclick "~/.config/eww/scripts/media.sh toggle"
+        (box :class {media.playing ? "bar-media-art" : "bar-media-art paused"}
+          :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
+          (label :class "bar-media-art-fallback" :visible {media.art == ""} :text "󰝚")))
+      (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
+        :halign "start" :valign "center" :show-truncated false
+        :markup {media.title_markup}))))
+
 (defwidget bar_left []
   (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 12 :valign "center"
-    (bar_workspaces)))
+    (bar_workspaces)
+    (label :class "bar-submap" :valign "center" :visible {active_win.submap != ""} :text {active_win.submap})
+    (bar_media_pill)
+    (label :class "bar-win-title" :valign "center"
+      :visible {!media.pill_active && active_win.submap == "" && active_win.has_title}
+      :show-truncated false :limit-width 16 :text {active_win.title})))
 
 (defwidget bar_clock []
   (button
-    :class {active_popup == "calendar" ? "bar-clock active" : "bar-clock"}
+    :class {active_popup == "calendar" ? (bar_expanded ? "bar-clock active expanded" : "bar-clock active") : (bar_expanded ? "bar-clock expanded" : "bar-clock")}
     :valign "center"
+    :timeout "1s"
     :onclick "~/.config/eww/scripts/popup.sh toggle calendar"
     (box :orientation "h" :space-evenly false :valign "center"
       (revealer :reveal bar_expanded :transition "slideleft" :duration "140ms" :valign "center"
@@ -35,6 +71,7 @@
     (button
       :valign "center"
       :class {bluetooth.powered ? (bluetooth.connected > 0 ? "bar-btn on" : "bar-btn") : "bar-btn dim"}
+      :timeout "1s"
       :onclick "~/.config/eww/scripts/popup.sh toggle bluetooth"
       (label :class "bar-icon" :valign "center" :text {bluetooth.icon}))
 
@@ -42,45 +79,51 @@
     (button
       :valign "center"
       :class {network.connected ? "bar-btn on" : (network.enabled ? "bar-btn" : "bar-btn dim")}
+      :timeout "1s"
       :onclick "~/.config/eww/scripts/popup.sh toggle network"
       (label :class "bar-icon" :valign "center" :text {network.icon}))
 
-    ;; Audio (slashed speaker + dimmed % when muted, never the word "Mute")
+    ;; Audio (slashed speaker + dimmed % when muted)
     (eventbox
       :valign "center"
       :onscroll "~/.config/eww/scripts/osd.sh volume $([ '{}' = 'up' ] && echo raise || echo lower) 5"
       (button
         :valign "center"
-        :class {audio.muted ? "bar-btn dim" : "bar-btn on"}
+        :class {audio.muted ? "bar-btn dim muted" : "bar-btn on"}
+        :timeout "1s"
         :onclick "~/.config/eww/scripts/popup.sh toggle audio"
         :onrightclick "~/.config/eww/scripts/audio.sh mute"
         (box :orientation "h" :space-evenly false :spacing 7 :valign "center"
           (label :class "bar-icon" :valign "center" :text {audio.icon})
           (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%"))))
 
-    ;; Display (unmistakable monitor icon, not a gear)
+    ;; Display
     (eventbox
       :valign "center"
       :onscroll "~/.config/eww/scripts/osd.sh brightness $([ '{}' = 'up' ] && echo raise || echo lower) 5"
       (button
         :valign "center"
         :class {active_popup == "brightness" ? "bar-btn on" : "bar-btn"}
+        :timeout "1s"
         :onclick "~/.config/eww/scripts/popup.sh toggle brightness"
         (label :class "bar-icon" :valign "center" :text "󰍹")))
 
-    ;; Battery
+    ;; Battery (with subtle low / critical / charging accents)
     (button
       :valign "center"
-      :class {active_popup == "battery" ? "bar-btn on" : "bar-btn"}
+      :class {battery.level == "crit" ? "bar-btn bat-crit" : (battery.level == "low" ? "bar-btn bat-low" : (battery.level == "charging" ? "bar-btn bat-chg" : (active_popup == "battery" ? "bar-btn on" : "bar-btn")))}
+      :timeout "1s"
       :onclick "~/.config/eww/scripts/popup.sh toggle battery"
       (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
         (label :class "bar-num" :valign "center" :show-truncated false :text "${battery.pct}%")
-        (label :class "bar-icon-sm" :valign "center" :visible {battery.charging} :text "󱐋")))
+        (label :class "bar-icon-sm bat-bolt" :valign "center" :visible {battery.charging} :text "󱐋")
+        (label :class "bar-icon-sm" :valign "center" :visible {!battery.charging && battery.pct <= 20} :text "󰁺")))
 
-    ;; System / Control Center (CPU % only, zero "Saver" label on bar)
+    ;; System / Control Center
     (button
       :valign "center"
       :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
+      :timeout "1s"
       :onclick "~/.config/eww/scripts/popup.sh toggle cc"
       (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
         (label :class "bar-icon" :valign "center" :text "󰓅")
@@ -92,23 +135,23 @@
     :onhover "~/.config/eww/scripts/popup.sh hover-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh hover-leave"
     :onscroll "~/.config/eww/scripts/popup.sh clip-scroll {}"
-    (box :class "notch-outer" :orientation "h" :space-evenly false :valign "start"
-      (image :class "notch-ear" :valign "start" :path "./assets/ear-left.svg")
-      (box :class "notch-body" :orientation "h" :space-evenly false :valign "start"
+    (box :class "notch-outer style-${bar_style}" :orientation "h" :space-evenly false :valign "start"
+      (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
+      (box :class "notch-body style-${bar_style}" :orientation "h" :space-evenly false :valign "start"
         (revealer
           :reveal bar_expanded
-          :transition "slideleft"
-          :duration "140ms"
+          :transition "none"
+          :duration "0ms"
           :valign "center"
           (bar_left))
         (bar_clock)
         (revealer
           :reveal bar_expanded
-          :transition "slideright"
-          :duration "140ms"
+          :transition "none"
+          :duration "0ms"
           :valign "center"
           (bar_right)))
-      (image :class "notch-ear" :valign "start" :path "./assets/ear-right.svg"))))
+      (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-right.svg"))))
 
 (defwindow top_bar
   :monitor 0

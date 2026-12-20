@@ -8,11 +8,18 @@ BAR_HOVERED="$STATE_DIR/eww-bar-hovered"
 POPUP_HOVERED="$STATE_DIR/eww-popup-hovered"
 POPUP_LOCK="$STATE_DIR/eww-popup.lock"
 CLIP_SCROLL_STATE="$STATE_DIR/eww-clip-scroll"
+CC_OPEN_FLAG="$STATE_DIR/eww-cc-open"
+MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
+MEDIA_HOVER_TOKEN="$STATE_DIR/eww-media-hover-token"
+MEDIA_DISMISS_AT="$STATE_DIR/eww-media-dismiss-at"
+MEDIA_HOVER_OPEN_MS=80
+MEDIA_HOVER_CLOSE_SEC=1.3
+MEDIA_DISMISS_COOLDOWN_MS=400
 CLIP_STEP_TICKS="${CLIP_STEP_TICKS:-4}"
 CLIP_RESET_MS="${CLIP_RESET_MS:-420}"
 CLIP_COOLDOWN_MS="${CLIP_COOLDOWN_MS:-750}"
 AUTO_CLOSE_SEC="${POPUP_AUTO_CLOSE_SEC:-2}"
-ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard)
+ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media)
 
 with_lock() {
   exec 8>"$POPUP_LOCK"
@@ -24,29 +31,46 @@ try_lock() {
   flock -n 8 || exit 0
 }
 
-close_open_popups() {
-  local skip="${1:-}"
-  local active
-  active=$(eww active-windows 2>/dev/null || true)
+clear_open_flags() {
+  rm -f "$CC_OPEN_FLAG" "$MEDIA_OPEN_FLAG"
+}
+
+set_open_flag() {
+  clear_open_flags
+  case "$1" in
+    cc)    echo 1 > "$CC_OPEN_FLAG" ;;
+    media) echo 1 > "$MEDIA_OPEN_FLAG" ;;
+  esac
+}
+
+close_from_snapshot() {
+  local active="$1" skip="${2:-}" include_backdrop="${3:-0}" include_pm="${4:-0}"
   local to_close=()
   for p in "${ALL_POPUPS[@]}"; do
     if [[ "$p" != "$skip" ]] && grep -q "^${p}:" <<< "$active"; then
       to_close+=("$p")
     fi
   done
+  if (( include_pm == 1 )) && grep -q "^powermenu:" <<< "$active"; then
+    to_close+=(powermenu)
+  fi
+  if (( include_backdrop == 1 )) && grep -q "^popup_backdrop:" <<< "$active"; then
+    to_close+=(popup_backdrop)
+  fi
   if ((${#to_close[@]} > 0)); then
     eww close "${to_close[@]}" >/dev/null 2>&1 || true
   fi
 }
 
-close_all_popups() {
-  close_open_popups ""
-  eww update active_popup="" >/dev/null 2>&1 || true
-}
-
-close_powermenu_if_open() {
-  if eww active-windows 2>/dev/null | grep -q "^powermenu:"; then
-    eww close powermenu >/dev/null 2>&1 || true
+close_all_now() {
+  local active="${1:-}"
+  [[ -z "$active" ]] && active=$(eww active-windows 2>/dev/null || true)
+  clear_open_flags
+  close_from_snapshot "$active" "" 1 1
+  if [[ ! -e "$BAR_HOVERED" ]]; then
+    eww update active_popup="" bar_expanded=false >/dev/null 2>&1 || true
+  else
+    eww update active_popup="" >/dev/null 2>&1 || true
   fi
 }
 
@@ -59,11 +83,7 @@ schedule_popup_close() {
     with_lock
     if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
       rm -f "$POPUP_TOKEN"
-      close_all_popups
-      close_powermenu_if_open
-      if [[ ! -e "$BAR_HOVERED" ]]; then
-        eww update bar_expanded=false >/dev/null 2>&1 || true
-      fi
+      close_all_now ""
     fi
   ) </dev/null >/dev/null 2>&1 &
 }
@@ -75,11 +95,27 @@ refresh_popup() {
     cc)         eww update sysinfo="$("$HOME/.config/eww/scripts/sysinfo.sh" get)" >/dev/null 2>&1 || true ;;
     audio)      eww update audio="$("$HOME/.config/eww/scripts/audio.sh" get)" >/dev/null 2>&1 || true ;;
     brightness) eww update brightness="$("$HOME/.config/eww/scripts/brightness.sh" get)" >/dev/null 2>&1 || true ;;
-    battery)    eww update battery="$("$HOME/.config/eww/scripts/battery.sh")" >/dev/null 2>&1 || true ;;
+    battery)    eww update battery="$("$HOME/.config/eww/scripts/battery.sh" get)" >/dev/null 2>&1 || true ;;
     network)    eww update network="$("$HOME/.config/eww/scripts/network.sh" get)" >/dev/null 2>&1 || true ;;
     bluetooth)  eww update bluetooth="$("$HOME/.config/eww/scripts/bluetooth.sh" get)" >/dev/null 2>&1 || true ;;
     clipboard)  "$HOME/.config/eww/scripts/clipboard.sh" sync >/dev/null 2>&1 || true ;;
+    media)      eww update media="$("$HOME/.config/eww/scripts/media.sh" get)" >/dev/null 2>&1 || true ;;
   esac
+}
+
+open_target_fast() {
+  local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
+  rm -f "$POPUP_HOVERED"
+  close_from_snapshot "$active" "$target" 0 1
+  set_open_flag "$name"
+  eww update bar_expanded=true active_popup="$name" "${extra_vars[@]}" >/dev/null 2>&1 || true
+  if grep -q "^popup_backdrop:" <<< "$active"; then
+    eww open "$target" >/dev/null 2>&1 || true
+  else
+    eww open-many popup_backdrop "$target" >/dev/null 2>&1 || true
+  fi
+  ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
+  schedule_popup_close
 }
 
 cmd="${1:-close-all}"
@@ -94,6 +130,7 @@ case "$cmd" in
     tok="$$:$(date +%s%N)"
     echo "$tok" > "$HOVER_TOKEN"
     (
+      exec 8>&-
       sleep 0.42
       if [[ -r "$HOVER_TOKEN" && "$(< "$HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
         ap=$(eww get active_popup 2>/dev/null || echo "")
@@ -106,30 +143,65 @@ case "$cmd" in
   popup-enter)
     with_lock
     echo 1 > "$POPUP_HOVERED"
-    rm -f "$POPUP_TOKEN" "$HOVER_TOKEN"
+    rm -f "$POPUP_TOKEN" "$HOVER_TOKEN" "$MEDIA_HOVER_TOKEN"
     ;;
   popup-leave)
     with_lock
     rm -f "$POPUP_HOVERED"
     schedule_popup_close
     ;;
+  media-hover-enter)
+    # Match NowBarPill.qml: 80ms hover-open debounce + 400ms dismiss cooldown
+    now_ms=$(date +%s%3N)
+    if [[ -r "$MEDIA_DISMISS_AT" ]]; then
+      last_d=$(< "$MEDIA_DISMISS_AT" || echo 0)
+      if [[ "$last_d" =~ ^[0-9]+$ ]] && (( now_ms - last_d < MEDIA_DISMISS_COOLDOWN_MS )); then
+        exit 0
+      fi
+    fi
+    tok="$$:$(date +%s%N)"
+    echo "$tok" > "$MEDIA_HOVER_TOKEN"
+    (
+      exec 8>&-
+      sleep 0.08
+      with_lock
+      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" ]]; then
+        active=$(eww active-windows 2>/dev/null || true)
+        if ! grep -q "^popup_media:" <<< "$active"; then
+          open_target_fast "$active" "media" "popup_media"
+        fi
+      fi
+    ) </dev/null >/dev/null 2>&1 &
+    ;;
+  media-hover-leave)
+    # Match NowBarPill.qml: 1.3s hover-close timer when leaving pill
+    tok="$$:$(date +%s%N)"
+    echo "$tok" > "$MEDIA_HOVER_TOKEN"
+    (
+      exec 8>&-
+      sleep "$MEDIA_HOVER_CLOSE_SEC"
+      with_lock
+      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
+        active=$(eww active-windows 2>/dev/null || true)
+        if grep -q "^popup_media:" <<< "$active"; then
+          rm -f "$POPUP_TOKEN"
+          close_all_now "$active"
+        fi
+      fi
+    ) </dev/null >/dev/null 2>&1 &
+    ;;
   toggle)
     name="${2:-}"
     target="popup_${name}"
     with_lock
     active=$(eww active-windows 2>/dev/null || true)
-    cur=$(eww get active_popup 2>/dev/null || echo "")
-    if [[ "$cur" == "$name" ]] || grep -q "^${target}:" <<< "$active"; then
-      rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-      close_all_popups
+    if grep -q "^${target}:" <<< "$active"; then
+      rm -f "$POPUP_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN"
+      [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
+      close_all_now "$active"
       exit 0
     fi
-    rm -f "$POPUP_HOVERED"
-    close_open_popups "$target"
-    eww update bar_expanded=true active_popup="$name" >/dev/null 2>&1 || true
-    eww open "$target" >/dev/null 2>&1 || true
-    ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
-    schedule_popup_close
+    open_target_fast "$active" "$name" "$target"
     ;;
   clip-scroll)
     dir="${2:-up}"
@@ -146,12 +218,10 @@ case "$cmd" in
     [[ "$last_ms" =~ ^[0-9]+$ ]] || last_ms=0
     [[ "$cooldown_until" =~ ^[0-9]+$ ]] || cooldown_until=0
 
-    # Ignore momentum ticks during cooldown after a stage switch
     if (( now_ms < cooldown_until )); then
       exit 0
     fi
 
-    # Reset accumulator if direction changed or idle between strokes
     if [[ "$prev_dir" != "$dir" ]] || (( now_ms - last_ms > CLIP_RESET_MS )); then
       count=1
     else
@@ -163,23 +233,14 @@ case "$cmd" in
       exit 0
     fi
 
-    # Threshold reached: step exactly one stage and arm cooldown
     printf '%s %s %s %s\n' "$dir" 0 "$now_ms" $(( now_ms + CLIP_COOLDOWN_MS )) > "$CLIP_SCROLL_STATE"
     active=$(eww active-windows 2>/dev/null || true)
     is_open=0
-    if grep -q "^popup_clipboard:" <<< "$active"; then
-      is_open=1
-    fi
+    grep -q "^popup_clipboard:" <<< "$active" && is_open=1
     tab=$(eww get clip_tab 2>/dev/null || echo "image")
     if [[ "$dir" == "up" ]]; then
-      # Two-finger pull down (natural_scroll=true): open -> Screenshots -> Text -> Files
       if (( is_open == 0 )); then
-        rm -f "$POPUP_HOVERED"
-        close_open_popups "popup_clipboard"
-        eww update bar_expanded=true active_popup="clipboard" clip_tab="image" >/dev/null 2>&1 || true
-        eww open popup_clipboard >/dev/null 2>&1 || true
-        ( exec 8>&-; "$HOME/.config/eww/scripts/clipboard.sh" sync ) </dev/null >/dev/null 2>&1 &
-        schedule_popup_close
+        open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
       elif [[ "$tab" == "image" ]]; then
         eww update clip_tab="text" >/dev/null 2>&1 || true
         schedule_popup_close
@@ -188,7 +249,6 @@ case "$cmd" in
         schedule_popup_close
       fi
     else
-      # Two-finger push up (natural_scroll=true): Files -> Text -> Screenshots -> Close
       if (( is_open == 1 )); then
         if [[ "$tab" == "file" ]]; then
           eww update clip_tab="text" >/dev/null 2>&1 || true
@@ -198,10 +258,7 @@ case "$cmd" in
           schedule_popup_close
         else
           rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-          close_all_popups
-          if [[ ! -e "$BAR_HOVERED" ]]; then
-            eww update bar_expanded=false >/dev/null 2>&1 || true
-          fi
+          close_all_now "$active"
         fi
       fi
     fi
@@ -209,22 +266,31 @@ case "$cmd" in
   powermenu)
     tab="${2:-session}"
     with_lock
-    if eww active-windows 2>/dev/null | grep -q "^powermenu:"; then
+    active=$(eww active-windows 2>/dev/null || true)
+    if grep -q "^powermenu:" <<< "$active"; then
       rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-      eww close powermenu >/dev/null 2>&1 || true
+      close_all_now "$active"
     else
       rm -f "$POPUP_HOVERED"
-      close_all_popups
+      clear_open_flags
+      close_from_snapshot "$active" "" 0 0
+      eww update active_popup="" >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab"
-      eww open powermenu >/dev/null 2>&1 || true
+      if grep -q "^popup_backdrop:" <<< "$active"; then
+        eww open powermenu >/dev/null 2>&1 || true
+      else
+        eww open-many popup_backdrop powermenu >/dev/null 2>&1 || true
+      fi
       schedule_popup_close
     fi
     ;;
   toggle-bar)
     with_lock
-    if eww active-windows 2>/dev/null | grep -q "^top_bar:"; then
+    active=$(eww active-windows 2>/dev/null || true)
+    if grep -q "^top_bar:" <<< "$active"; then
       rm -f "$POPUP_TOKEN" "$POPUP_HOVERED" "$BAR_HOVERED"
-      close_all_popups
+      clear_open_flags
+      close_from_snapshot "$active" "" 1 1
       eww close top_bar >/dev/null 2>&1 || true
     else
       eww open top_bar >/dev/null 2>&1 || true
@@ -233,10 +299,6 @@ case "$cmd" in
   close-all)
     with_lock
     rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-    close_all_popups
-    close_powermenu_if_open
-    if [[ ! -e "$BAR_HOVERED" ]]; then
-      eww update bar_expanded=false >/dev/null 2>&1 || true
-    fi
+    close_all_now ""
     ;;
 esac

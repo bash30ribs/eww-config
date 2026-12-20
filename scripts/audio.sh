@@ -60,6 +60,31 @@ print(json.dumps(sinks))
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
+  listen)
+    get_state
+    if command -v pactl >/dev/null 2>&1; then
+      exec 3< <(exec pactl subscribe 2>/dev/null)
+      MON_PID=$!
+      trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
+      last_ms=0
+      while read -r line <&3; do
+        case "$line" in
+          *"'change' on sink "*|*"'new' on sink "*|*"'remove' on sink "*|*"'change' on source "*|*"'change' on server "*)
+            now_ms=$(date +%s%3N)
+            if (( now_ms - last_ms >= 80 )); then
+              last_ms="$now_ms"
+              get_state
+            fi
+            ;;
+        esac
+      done
+    else
+      while true; do
+        sleep 2
+        get_state
+      done
+    fi
+    ;;
   set)
     val="${2:-50}"
     pct=$(awk -v v="$val" 'BEGIN { if (v < 0) v = 0; if (v > 100) v = 100; printf "%.2f", v / 100 }')

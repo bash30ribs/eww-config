@@ -78,8 +78,35 @@ get_state() {
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state no ;;
+  listen)
+    get_state no
+    if command -v nmcli >/dev/null 2>&1; then
+      exec 3< <(exec nmcli monitor 2>/dev/null)
+      MON_PID=$!
+      trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
+      last_ms=0
+      while read -r line <&3; do
+        case "$line" in
+          *"connected"*|*"disconnected"*|*"unavailable"*|*"enabled"*|*"disabled"*|*"primary"*|*"connectivity"*)
+            now_ms=$(date +%s%3N)
+            if (( now_ms - last_ms >= 400 )); then
+              last_ms="$now_ms"
+              get_state no
+            fi
+            ;;
+        esac
+      done
+    else
+      while true; do
+        sleep 6
+        get_state no
+      done
+    fi
+    ;;
   scan)
-    eww update network="$(get_state yes)" >/dev/null 2>&1 || true
+    eww update net_scanning=true >/dev/null 2>&1 || true
+    res=$(get_state yes)
+    eww update network="$res" net_scanning=false >/dev/null 2>&1 || true
     ;;
   toggle)
     if [[ "$(nmcli radio wifi 2>/dev/null || echo disabled)" == "enabled" ]]; then
