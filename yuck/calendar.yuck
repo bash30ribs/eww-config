@@ -1,0 +1,84 @@
+;; ============================================================================
+;; Minimal Monochrome Two-Column Split Calendar Popup
+;; ============================================================================
+
+(defwidget calendar_popup []
+  (box :class "popup-card cal-card" :orientation "h" :space-evenly false :spacing 16
+    ;; Left Hero Column: Weekday, Display Day, Live Time & Year Progress Ring
+    (box :class "cal-hero" :orientation "v" :space-evenly false :width 172
+      (box :orientation "v" :space-evenly false :spacing 12 :vexpand true :valign "start"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (label :class "cal-weekday" :halign "start" :show-truncated false :text {cal_data.today_weekday})
+          (box :orientation "h" :space-evenly false :spacing 10 :valign "center"
+            (label :class "cal-day-hero" :valign "center" :show-truncated false :text {cal_data.today_day_num})
+            (box :orientation "v" :space-evenly false :valign "center" :spacing 1
+              (label :class "cal-month-hero" :halign "start" :show-truncated false :text {cal_data.today_month})
+              (label :class "cal-year-hero" :halign "start" :show-truncated false :text {cal_data.today_year}))))
+
+        (box :orientation "v" :space-evenly false :spacing 2
+          (label :class "cal-live-time" :halign "start" :show-truncated false :text time_hm)
+          (label :class "meta-text" :halign "start" :show-truncated false :text "${cal_data.week_num} · Day ${cal_data.day_of_year}")))
+
+      (box :orientation "v" :space-evenly false :spacing 12 :valign "end"
+        (box :class "divider")
+        (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
+          (circular-progress :class "cal-ring"
+            :value {cal_data.year_pct}
+            :thickness 3.5
+            :start-at 75
+            :clockwise true
+            :width 46
+            :height 46
+            (label :class "cal-ring-label" :show-truncated false :text "${cal_data.year_pct}%"))
+          (box :orientation "v" :space-evenly false :valign "center" :spacing 2
+            (label :class "cal-ring-title" :halign "start" :show-truncated false :text "Year Progress")
+            (label :class "meta-text" :halign "start" :show-truncated false :text {cal_data.days_left_label})))))
+
+    ;; Hairline Vertical Divider
+    (box :class "cal-v-divider")
+
+    ;; Right Column: Month Navigation & Refined Rounded-Tile Grid
+    (box :class "cal-grid-wrap" :orientation "v" :space-evenly false :spacing 0 :hexpand true
+      (box :class "cal-month-row" :orientation "h" :space-evenly false :valign "center"
+        (label :class "cal-month" :halign "start" :hexpand true :show-truncated false :text {cal_data.month_label})
+        (box :orientation "h" :halign "end" :spacing 4 :space-evenly false :valign "center"
+          (button :class "pill-btn cal-today-btn" :visible {!cal_data.is_current}
+            :onclick "~/.config/eww/scripts/calendar.sh today"
+            "Today")
+          (button :class "nav-btn" :onclick "~/.config/eww/scripts/calendar.sh prev" "󰅁")
+          (button :class "nav-btn" :onclick "~/.config/eww/scripts/calendar.sh next" "󰅂")))
+
+      (box :class "cal-gap-10")
+
+      (box :orientation "h" :space-evenly true
+        (label :class "cal-dow weekend" :text "Su")
+        (label :class "cal-dow" :text "Mo")
+        (label :class "cal-dow" :text "Tu")
+        (label :class "cal-dow" :text "We")
+        (label :class "cal-dow" :text "Th")
+        (label :class "cal-dow" :text "Fr")
+        (label :class "cal-dow weekend" :text "Sa"))
+
+      (box :class "cal-gap-4")
+
+      (box :orientation "v" :space-evenly false :spacing 4
+        (for week in {cal_data.weeks}
+          (box :orientation "h" :space-evenly true
+            (for cell in week
+              (button
+                :valign "center"
+                :halign "center"
+                :class {cell.today ? "cal-day today" : (!cell.in_month ? "cal-day out" : (cell.weekend ? "cal-day weekend" : "cal-day"))}
+                :active false
+                (label :valign "center" :halign "center" :text "${cell.day}")))))))))
+
+(defwindow popup_calendar
+  :monitor 0
+  :geometry (geometry :x "0px" :y "8px" :width "532px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (calendar_popup)))

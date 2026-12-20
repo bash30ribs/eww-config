@@ -1,0 +1,559 @@
+// Shared monochrome obsidian popup styling
+
+.popup-card {
+  background-color: $bg-popup;
+  color: $fg-primary;
+  border: 1px solid $hairline;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.card-sub {
+  font-size: 11px;
+  color: $fg-muted;
+}
+
+.big-pct {
+  font-size: 20px;
+  font-weight: 600;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: $fg-muted;
+  margin-bottom: 2px;
+}
+
+.meta-text {
+  font-size: 11px;
+  color: $fg-muted;
+  font-feature-settings: "tnum";
+}
+
+.val-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}
+
+.divider {
+  min-height: 1px;
+  background-color: $hairline;
+}
+
+.v-divider {
+  min-width: 1px;
+  min-height: 34px;
+  background-color: $hairline;
+}
+
+// Progress & Sliders
+.slim-progress trough {
+  min-width: 56px;
+  min-height: 3px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.slim-progress progress {
+  min-height: 3px;
+  border-radius: 2px;
+  background-color: $bg-active-solid;
+}
+
+.cal-progress trough {
+  min-width: 72px;
+}
+
+.bat-progress trough,
+.bat-progress progress {
+  min-height: 6px;
+  border-radius: 3px;
+}
+
+.mono-scale trough {
+  min-height: 4px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.mono-scale highlight {
+  min-height: 4px;
+  border-radius: 2px;
+  background-color: $bg-active-solid;
+}
+
+.mono-scale slider {
+  min-width: 14px;
+  min-height: 14px;
+  margin: -5px 0;
+  border-radius: 999px;
+  background-color: #ffffff;
+}
+
+// Buttons & Pills
+.pill-btn {
+  font-size: 11px;
+  font-weight: 600;
+  color: $fg-primary;
+  background-color: $bg-surface;
+  border-radius: 999px;
+  padding: 5px 12px;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+  }
+
+  &.active {
+    background-color: $bg-active-solid;
+    color: $fg-on-white;
+  }
+}
+
+.nav-btn {
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 15px;
+  color: $fg-secondary;
+  background-color: transparent;
+  transition: background-color 140ms ease, color 140ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+    color: #ffffff;
+  }
+}
+
+.icon-toggle {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 999px;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 14px;
+  color: $fg-primary;
+  background-color: $bg-surface;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+  }
+
+  &.active {
+    background-color: $bg-active-solid;
+    color: $fg-on-white;
+  }
+}
+
+.popup-icon {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 14px;
+  color: $fg-secondary;
+}
+
+// Segmented Track
+.seg-track {
+  background-color: $bg-surface;
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.seg-btn {
+  font-size: 11px;
+  font-weight: 500;
+  color: $fg-muted;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background-color: transparent;
+  transition: all 140ms ease;
+
+  &:hover {
+    color: $fg-primary;
+  }
+
+  &.active {
+    background-color: $bg-active-soft;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+// Calendar (Two-Column Split)
+.cal-card {
+  padding: 14px;
+}
+
+.cal-hero {
+  min-width: 172px;
+  padding: 2px 0;
+}
+
+.cal-weekday {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.cal-day-hero {
+  font-size: 50px;
+  font-weight: 300;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}
+
+.cal-month-hero {
+  font-size: 14px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.cal-year-hero {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.68);
+  font-feature-settings: "tnum";
+}
+
+.cal-live-time {
+  font-size: 22px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.94);
+  font-feature-settings: "tnum";
+}
+
+.cal-ring {
+  color: rgba(245, 245, 247, 0.96);
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.cal-ring-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}
+
+.cal-ring-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: $fg-primary;
+}
+
+.cal-v-divider {
+  min-width: 1px;
+  background-color: $hairline;
+}
+
+.cal-month-row {
+  min-height: 28px;
+}
+
+.cal-month {
+  font-size: 14px;
+  font-weight: 600;
+  color: $fg-primary;
+  margin-left: 6px;
+}
+
+.cal-today-btn {
+  padding: 4px 10px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: $fg-primary;
+}
+
+.cal-gap-10 {
+  min-height: 10px;
+}
+
+.cal-gap-4 {
+  min-height: 4px;
+}
+
+.cal-dow {
+  min-width: 42px;
+  min-height: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.80);
+
+  &.weekend {
+    color: rgba(255, 255, 255, 0.60);
+  }
+}
+
+.cal-day {
+  min-width: 34px;
+  min-height: 28px;
+  margin: 0 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.95);
+  background-color: transparent;
+  font-feature-settings: "tnum";
+  transition: background-color 120ms ease;
+
+  &:hover:not(.today) {
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+
+  &.weekend {
+    color: rgba(255, 255, 255, 0.74);
+  }
+
+  &.out {
+    color: rgba(255, 255, 255, 0.42);
+  }
+
+  &.today {
+    background-color: rgba(245, 245, 247, 0.96);
+    color: #0a0b0e;
+    font-weight: 700;
+  }
+}
+
+// Control Center
+.cc-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: $fg-muted;
+}
+
+.metrics-strip {
+  padding: 4px 0;
+}
+
+.metric-col {
+  padding: 0 8px;
+}
+
+.metric-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: $fg-muted;
+}
+
+.metric-val {
+  font-size: 17px;
+  font-weight: 600;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}
+
+.peak-name {
+  font-size: 11px;
+  color: $fg-secondary;
+}
+
+.peak-cpu {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.cc-toggle {
+  min-height: 36px;
+  border-radius: 10px;
+  font-family: "Inter", "JetBrainsMono Nerd Font", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: $fg-primary;
+  background-color: $bg-surface;
+  transition: all 140ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+  }
+
+  &.active {
+    background-color: $bg-active-solid;
+    color: $fg-on-white;
+    font-weight: 600;
+  }
+}
+
+.action-row {
+  min-height: 32px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: $fg-secondary;
+  background-color: $bg-surface;
+  transition: background-color 140ms ease, color 140ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+    color: #ffffff;
+  }
+}
+
+// Lists & Inputs
+.list-row {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: $fg-secondary;
+  background-color: transparent;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background-color: $bg-surface;
+    color: $fg-primary;
+  }
+
+  &.active {
+    background-color: $bg-surface-hover;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+.row-dot {
+  font-size: 9px;
+  color: $fg-primary;
+}
+
+.popup-scroll {
+  min-height: 150px;
+}
+
+.mono-input {
+  background-color: $bg-surface;
+  color: $fg-primary;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+// Clipboard Drawer (Screenshots / Text / Files)
+.clip-card {
+  padding: 14px;
+}
+
+.clip-empty {
+  font-size: 12px;
+  color: $fg-muted;
+  padding: 28px 0;
+}
+
+.clip-scroll-h {
+  min-height: 162px;
+}
+
+.clip-scroll-v {
+  min-height: 230px;
+}
+
+.clip-img-card {
+  min-width: 178px;
+  padding: 6px;
+  border-radius: 12px;
+  background-color: $bg-surface;
+  border: 1px solid transparent;
+  transition: all 140ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  &.pinned {
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+}
+
+.clip-img-btn {
+  padding: 0;
+  border-radius: 8px;
+  background-color: transparent;
+}
+
+.clip-thumb {
+  min-width: 166px;
+  min-height: 98px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  background-color: #14161c;
+}
+
+.clip-item-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.clip-row {
+  padding: 4px 6px 4px 4px;
+  border-radius: 10px;
+  background-color: $bg-surface;
+  border: 1px solid transparent;
+  transition: all 120ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+  }
+
+  &.pinned {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+}
+
+.clip-row-main {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background-color: transparent;
+}
+
+.clip-row-text {
+  font-size: 12px;
+  color: $fg-primary;
+}
+
+.clip-tag {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  color: $fg-muted;
+}
+
+.clip-ext-badge {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: $fg-primary;
+  background-color: $bg-active-soft;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+.clip-act {
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 7px;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  color: $fg-muted;
+  background-color: transparent;
+  transition: background-color 120ms ease, color 120ms ease;
+
+  &:hover {
+    background-color: $bg-active-soft;
+    color: #ffffff;
+  }
+
+  &.active {
+    color: #ffffff;
+  }
+}

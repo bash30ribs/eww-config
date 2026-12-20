@@ -1,0 +1,8 @@
+# Runtime / local caches & temp files
+*.log
+*.lock
+*.tmp
+*.swp
+*~
+.DS_Store
+__pycache__/

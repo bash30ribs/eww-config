@@ -1,0 +1,67 @@
+;; ============================================================================
+;; Minimal Monochrome Power / Themes / Wallpapers Bottom Overlay
+;; ============================================================================
+
+(defwidget pm_widget []
+  (box :class "pm-card" :orientation "v" :space-evenly false :spacing 12
+    ;; Borderless Recessed Segmented Tabs
+    (centerbox :orientation "h"
+      (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
+        (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/powermenu.sh tab session" "󰐥  Session")
+        (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/powermenu.sh tab themes" "󰏘  Themes")
+        (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
+      (box)
+      (button :class "nav-btn" :halign "end"
+        :onclick "eww close powermenu" "󰅖"))
+
+    ;; Session View
+    (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :spacing 16
+      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh lock"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (label :class "pm-tile-icon" :text "󰌾")
+          (label :class "pm-tile-label" :text "Lock")))
+      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh logout"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (label :class "pm-tile-icon" :text "󰍃")
+          (label :class "pm-tile-label" :text "Log Out")))
+      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh reboot"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (label :class "pm-tile-icon" :text "󰑓")
+          (label :class "pm-tile-label" :text "Restart")))
+      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (label :class "pm-tile-icon" :text "󰐥")
+          (label :class "pm-tile-label" :text "Power Off"))))
+
+    ;; Themes View
+    (scroll :visible {pm_tab == "themes"} :hscroll true :vscroll false :class "pm-scroll"
+      (box :orientation "h" :space-evenly false :spacing 12
+        (for t in pm_themes
+          (button :class {t.active ? "pm-media-card active" : "pm-media-card"}
+            :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
+            (box :orientation "v" :space-evenly false :spacing 6
+              (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
+              (label :class "pm-media-name" :text {t.name}))))))
+
+    ;; Wallpapers View
+    (scroll :visible {pm_tab == "wallpapers"} :hscroll true :vscroll false :class "pm-scroll"
+      (box :orientation "h" :space-evenly false :spacing 12
+        (for w in pm_wallpapers
+          (button :class {w.active ? "pm-media-card active" : "pm-media-card"}
+            :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
+            (box :orientation "v" :space-evenly false :spacing 6
+              (box :class "pm-thumb" :style "background-image: url('${w.thumb}');"))))))))
+
+(defwindow powermenu
+  :monitor 0
+  :geometry (geometry :x "0px" :y "32px" :width "920px" :anchor "bottom center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-powermenu"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (pm_widget)))

@@ -1,0 +1,82 @@
+;; ============================================================================
+;; Minimal Monochrome System / Control Center Popup
+;; ============================================================================
+
+(defwidget cc_popup []
+  (box :class "popup-card cc-card" :orientation "v" :space-evenly false :spacing 12
+    ;; Header
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "System")
+        (label :class "card-sub" :halign "start" :text "Up ${sysinfo.uptime}"))
+      (box)
+      (label :class "cc-badge" :halign "end" :valign "center" :text "• ${sysinfo.profile_label}"))
+
+    ;; Borderless Segmented Power Profile Switcher (sole place to change power profiles)
+    (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+      (button :class {sysinfo.profile == "power-saver" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/sysinfo.sh profile power-saver" "Saver")
+      (button :class {sysinfo.profile == "balanced" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/sysinfo.sh profile balanced" "Balanced")
+      (button :class {sysinfo.profile == "performance" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/sysinfo.sh profile performance" "Turbo"))
+
+    ;; Hairline-Divided 3-Column Metrics Strip
+    (box :class "metrics-strip" :orientation "h" :space-evenly false
+      (box :class "metric-col" :orientation "v" :hexpand true :space-evenly false :spacing 4
+        (label :class "metric-label" :text "CPU")
+        (label :class "metric-val" :text "${sysinfo.cpu}%")
+        (progress :class "slim-progress" :value {sysinfo.cpu}))
+      (box :class "v-divider")
+      (box :class "metric-col" :orientation "v" :hexpand true :space-evenly false :spacing 4
+        (label :class "metric-label" :text "RAM")
+        (label :class "metric-val" :text "${sysinfo.ram_gb}G")
+        (progress :class "slim-progress" :value {sysinfo.ram_pct}))
+      (box :class "v-divider")
+      (box :class "metric-col" :orientation "v" :hexpand true :space-evenly false :spacing 4
+        (label :class "metric-label" :text "TEMP")
+        (label :class "metric-val" :text "${sysinfo.temp}°")
+        (progress :class "slim-progress" :value {sysinfo.temp})))
+
+    ;; Quiet Single-Line Peak Process
+    (centerbox :orientation "h"
+      (label :class "meta-text" :halign "start" :text "Peak")
+      (box)
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
+        (label :class "peak-name" :limit-width 18 :text {sysinfo.peak_name})
+        (label :class "peak-cpu" :text {sysinfo.peak_cpu})))
+
+    (box :class "divider")
+
+    ;; 2x2 Quick Toggles (solid white active pill on monochrome obsidian)
+    (box :orientation "v" :space-evenly false :spacing 6
+      (box :orientation "h" :space-evenly true :spacing 6
+        (button :class {sysinfo.dnd ? "cc-toggle active" : "cc-toggle"}
+          :onclick "~/.config/eww/scripts/sysinfo.sh toggle-dnd"
+          (label :text {sysinfo.dnd ? "󰂛  DND On" : "󰂚  Alerts"}))
+        (button :class {sysinfo.blur ? "cc-toggle active" : "cc-toggle"}
+          :onclick "~/.config/eww/scripts/sysinfo.sh toggle-blur"
+          (label :text {sysinfo.blur ? "󰂵  Blur On" : "󰂵  Blur Off"})))
+      (box :orientation "h" :space-evenly true :spacing 6
+        (button :class {sysinfo.keep_awake ? "cc-toggle active" : "cc-toggle"}
+          :onclick "~/.config/eww/scripts/sysinfo.sh toggle-keepawake"
+          (label :text {sysinfo.keep_awake ? "󰅶  Awake" : "󰒲  Keep Awake"}))
+        (button :class "cc-toggle"
+          :onclick "~/.config/eww/scripts/popup.sh close-all && grim -g \"$(slurp)\" - | wl-copy &"
+          (label :text "󰄀  Snip"))))
+
+    ;; Bottom Action Row
+    (button :class "action-row"
+      :onclick "~/.config/eww/scripts/popup.sh close-all && kitty -e btop &"
+      (label :text "󰆍  Activity Monitor  ›"))))
+
+(defwindow popup_cc
+  :monitor 0
+  :geometry (geometry :x "140px" :y "8px" :width "308px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (cc_popup)))

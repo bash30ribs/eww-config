@@ -1,0 +1,117 @@
+// Flush Apple-style black notch (zero button backgrounds, zero borders, pure monochrome)
+
+.notch-hover-wrap,
+.notch-outer,
+.bar-section,
+.ws-row {
+  background-color: transparent;
+}
+
+.notch-ear {
+  min-width: 14px;
+  min-height: 14px;
+  background-color: transparent;
+}
+
+.notch-body {
+  background-color: $bg-notch;
+  min-height: 36px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  padding: 0 18px;
+}
+
+.bar-left {
+  margin-right: 22px;
+}
+
+.bar-right {
+  margin-left: 22px;
+}
+
+.bar-clock {
+  color: $fg-primary;
+  font-size: 13px;
+  font-weight: 500;
+  background-color: transparent;
+  padding: 0 4px;
+  transition: color 140ms ease;
+
+  &:hover,
+  &.active {
+    color: #ffffff;
+  }
+}
+
+.bar-day,
+.bar-time {
+  font-size: 13px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+}
+
+.bar-btn {
+  color: $fg-secondary;
+  background-color: transparent;
+  padding: 4px 2px;
+  transition: color 140ms ease;
+
+  &.on {
+    color: $fg-primary;
+  }
+
+  &.dim {
+    color: $fg-muted;
+  }
+
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+.bar-icon {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 15px;
+}
+
+.bar-icon-sm {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  color: $fg-primary;
+}
+
+.bar-num {
+  font-size: 13px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+}
+
+.ws-dot {
+  min-width: 7px;
+  min-height: 7px;
+  font-size: 0px;
+  border-radius: 999px;
+  background-color: $fg-faint;
+  color: $fg-on-white;
+  padding: 0;
+  margin: 0;
+  transition: all 150ms ease;
+
+  &.occupied {
+    background-color: rgba(255, 255, 255, 0.82);
+  }
+
+  &.active {
+    min-width: 26px;
+    min-height: 16px;
+    padding: 0 5px;
+    background-color: $bg-active-solid;
+    color: $fg-on-white;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 10px;
+  }
+
+  &:hover:not(.active) {
+    background-color: rgba(255, 255, 255, 0.85);
+  }
+}

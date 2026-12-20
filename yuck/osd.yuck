@@ -1,0 +1,17 @@
+;; ============================================================================
+;; Minimal Monochrome OSD Capsule (Volume, Brightness, Mute)
+;; ============================================================================
+
+(defwidget osd_pill []
+  (box :class "osd-card" :orientation "h" :space-evenly false :spacing 12
+    (label :class "osd-icon" :text osd_icon)
+    (progress :class "slim-progress osd-progress" :visible {osd_pct >= 0} :value {osd_pct >= 0 ? osd_pct : 0} :valign "center")
+    (label :class "osd-label" :show-truncated false :text osd_label)))
+
+(defwindow osd_win
+  :monitor 0
+  :geometry (geometry :x "0px" :y "56px" :height "42px" :anchor "bottom center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-osd"
+  (osd_pill))

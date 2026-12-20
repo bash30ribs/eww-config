@@ -1,0 +1,51 @@
+;; ============================================================================
+;; Minimal Monochrome Audio Popup
+;; ============================================================================
+
+(defwidget audio_popup []
+  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 12
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "Audio")
+        (label :class "card-sub" :halign "start" :text {audio.muted ? "Muted" : "Output"}))
+      (box)
+      (label :class "big-pct" :halign "end" :valign "center" :text "${audio.vol}%"))
+
+    ;; Volume Slider + Mute Toggle
+    (box :orientation "h" :space-evenly false :spacing 10
+      (button :class {audio.muted ? "icon-toggle active" : "icon-toggle"}
+        :onclick "~/.config/eww/scripts/audio.sh mute"
+        (label :text {audio.icon}))
+      (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.vol}
+        :onchange "~/.config/eww/scripts/audio.sh set {}"))
+
+    ;; Mic Quick Row
+    (centerbox :orientation "h"
+      (label :class "meta-text" :halign "start" :text "Microphone")
+      (box)
+      (button :class {audio.mic_muted ? "pill-btn" : "pill-btn active"}
+        :onclick "~/.config/eww/scripts/audio.sh mic-mute"
+        (label :text {audio.mic_muted ? "󰍭  Muted" : "󰍬  Live"})))
+
+    (box :class "divider")
+
+    ;; Output Sinks
+    (box :orientation "v" :space-evenly false :spacing 4
+      (label :class "section-label" :halign "start" :text "OUTPUT")
+      (for s in {audio.sinks}
+        (button :class {s.active ? "list-row active" : "list-row"}
+          :onclick "~/.config/eww/scripts/audio.sh sink ${s.id}"
+          (box :orientation "h" :space-evenly false :spacing 8
+            (label :class "row-dot" :text {s.active ? "●" : "○"})
+            (label :limit-width 30 :halign "start" :text {s.name})))))))
+
+(defwindow popup_audio
+  :monitor 0
+  :geometry (geometry :x "80px" :y "8px" :width "290px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (audio_popup)))

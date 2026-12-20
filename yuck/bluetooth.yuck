@@ -1,0 +1,42 @@
+;; ============================================================================
+;; Minimal Monochrome Bluetooth Popup
+;; ============================================================================
+
+(defwidget bluetooth_popup []
+  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 10
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "Bluetooth")
+        (label :class "card-sub" :halign "start" :text {bluetooth.powered ? "${bluetooth.connected} connected" : "Off"}))
+      (box)
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
+        (button :class "nav-btn" :visible {bluetooth.powered}
+          :onclick "~/.config/eww/scripts/bluetooth.sh scan &" "󰑐")
+        (button :class {bluetooth.powered ? "pill-btn active" : "pill-btn"}
+          :onclick "~/.config/eww/scripts/bluetooth.sh toggle &"
+          (label :text {bluetooth.powered ? "On" : "Off"}))))
+
+    (box :class "divider" :visible {bluetooth.powered})
+
+    (box :orientation "v" :space-evenly false :spacing 4 :visible {bluetooth.powered}
+      (label :class "meta-text" :visible {arraylength(bluetooth.devices) == 0} :halign "center" :text "No paired devices")
+      (for dev in {bluetooth.devices}
+        (button :class {dev.connected ? "list-row active" : "list-row"}
+          :onclick {dev.connected ? "~/.config/eww/scripts/bluetooth.sh disconnect '${dev.mac}' &" : "~/.config/eww/scripts/bluetooth.sh connect '${dev.mac}' &"}
+          (centerbox :orientation "h"
+            (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
+              (label :class "row-dot" :text {dev.connected ? "●" : "○"})
+              (label :limit-width 24 :text {dev.name}))
+            (box)
+            (label :class "meta-text" :halign "end" :text {dev.connected ? "Connected" : "Pair"})))))))
+
+(defwindow popup_bluetooth
+  :monitor 0
+  :geometry (geometry :x "35px" :y "8px" :width "276px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (bluetooth_popup)))

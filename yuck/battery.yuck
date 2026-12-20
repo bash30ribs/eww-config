@@ -1,0 +1,43 @@
+;; ============================================================================
+;; Minimal Monochrome Battery Popup (Strictly Battery Info, No Duplicate Modes)
+;; ============================================================================
+
+(defwidget battery_popup []
+  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 12
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "Battery")
+        (label :class "card-sub" :halign "start" :text {battery.status}))
+      (box)
+      (label :class "big-pct" :halign "end" :valign "center" :text "${battery.pct}%"))
+
+    (progress :class "slim-progress bat-progress" :value {battery.pct})
+
+    (box :orientation "v" :space-evenly false :spacing 6
+      (centerbox :orientation "h"
+        (label :class "meta-text" :halign "start" :text "Power source")
+        (box)
+        (label :class "val-text" :halign "end" :text {battery.source}))
+      (centerbox :orientation "h"
+        (label :class "meta-text" :halign "start" :text "Rate")
+        (box)
+        (label :class "val-text" :halign "end" :text {battery.rate}))
+      (centerbox :orientation "h"
+        (label :class "meta-text" :halign "start" :text {battery.charging ? "Time to full" : "Remaining"})
+        (box)
+        (label :class "val-text" :halign "end" :text {battery.eta}))
+      (centerbox :orientation "h"
+        (label :class "meta-text" :halign "start" :text "Health")
+        (box)
+        (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles} cycles")))))
+
+(defwindow popup_battery
+  :monitor 0
+  :geometry (geometry :x "125px" :y "8px" :width "264px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (battery_popup)))

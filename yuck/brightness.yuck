@@ -1,0 +1,39 @@
+;; ============================================================================
+;; Minimal Monochrome Display / Brightness Popup
+;; ============================================================================
+
+(defwidget brightness_popup []
+  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 12
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "Display")
+        (label :class "card-sub" :halign "start" :text "${brightness.name} · ${brightness.mode}"))
+      (box)
+      (label :class "big-pct" :halign "end" :valign "center" :text "${brightness.pct}%"))
+
+    ;; Brightness Slider
+    (box :orientation "h" :space-evenly false :spacing 10
+      (label :class "popup-icon" :text "󰃠")
+      (scale :class "mono-scale" :hexpand true :min 1 :max 101 :value {brightness.pct}
+        :onchange "~/.config/eww/scripts/brightness.sh set {}"))
+
+    (box :class "divider" :visible {brightness.has_high_hz})
+
+    ;; Refresh Rate Toggle
+    (centerbox :orientation "h" :visible {brightness.has_high_hz}
+      (label :class "meta-text" :halign "start" :text "Refresh Rate")
+      (box)
+      (button :class "pill-btn"
+        :onclick "~/.config/eww/scripts/brightness.sh toggle-hz"
+        (label :text "${brightness.hz} Hz")))))
+
+(defwindow popup_brightness
+  :monitor 0
+  :geometry (geometry :x "100px" :y "8px" :width "276px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (brightness_popup)))

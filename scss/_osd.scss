@@ -1,0 +1,27 @@
+// Minimal monochrome bottom OSD capsule
+
+.osd-card {
+  background-color: rgba(12, 13, 17, 0.97);
+  color: $fg-primary;
+  border: 1px solid $hairline;
+  border-radius: 999px;
+  padding: 8px 18px;
+}
+
+.osd-icon {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 15px;
+  color: $fg-primary;
+}
+
+.osd-progress trough {
+  min-width: 120px;
+}
+
+.osd-label {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 38px;
+  color: $fg-primary;
+  font-feature-settings: "tnum";
+}

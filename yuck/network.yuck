@@ -1,0 +1,52 @@
+;; ============================================================================
+;; Minimal Monochrome Network / Wi-Fi Popup
+;; ============================================================================
+
+(defwidget network_popup []
+  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 10
+    (centerbox :orientation "h"
+      (box :orientation "v" :space-evenly false :halign "start"
+        (label :class "card-title" :halign "start" :text "Wi-Fi")
+        (label :class "card-sub" :halign "start" :text {network.connected ? "${network.ssid} · ${network.ip}" : (network.enabled ? "Not connected" : "Off")}))
+      (box)
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
+        (button :class "nav-btn" :visible {network.enabled}
+          :onclick "~/.config/eww/scripts/network.sh scan &" "󰑐")
+        (button :class {network.enabled ? "pill-btn active" : "pill-btn"}
+          :onclick "~/.config/eww/scripts/network.sh toggle &"
+          (label :text {network.enabled ? "On" : "Off"}))))
+
+    ;; Optional password entry row when selecting a new network
+    (box :orientation "h" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
+      (input :class "mono-input" :hexpand true :password true
+        :value wifi_pass
+        :onchange "eww update wifi_pass='{}'"
+        :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww update wifi_selected='' wifi_pass=''")
+      (button :class "pill-btn active"
+        :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww update wifi_selected='' wifi_pass=''"
+        "Join"))
+
+    (box :class "divider" :visible {network.enabled})
+
+    (scroll :vscroll true :hscroll false :class "popup-scroll" :visible {network.enabled}
+      (box :orientation "v" :space-evenly false :spacing 4
+        (for net in {network.networks}
+          (button :class {net.active ? "list-row active" : "list-row"}
+            :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
+            (centerbox :orientation "h"
+              (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
+                (label :class "row-dot" :text {net.active ? "●" : "○"})
+                (label :limit-width 22 :text {net.ssid}))
+              (box)
+              (label :class "meta-text" :halign "end" :text "${net.signal}%"))))))))
+
+(defwindow popup_network
+  :monitor 0
+  :geometry (geometry :x "55px" :y "8px" :width "292px" :anchor "top center")
+  :stacking "overlay"
+  :focusable true
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    (network_popup)))

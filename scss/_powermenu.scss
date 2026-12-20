@@ -1,0 +1,89 @@
+// Clean monochrome obsidian Power / Themes / Wallpapers overlay
+
+.pm-card {
+  background-color: $bg-popup;
+  color: $fg-primary;
+  border: 1px solid $hairline;
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.pm-tabs {
+  padding: 2px;
+}
+
+.pm-session {
+  padding: 14px 0 8px 0;
+}
+
+.pm-tile {
+  min-width: 82px;
+  min-height: 70px;
+  border-radius: 14px;
+  background-color: $bg-surface;
+  color: $fg-primary;
+  transition: all 140ms ease;
+
+  &:hover {
+    background-color: $bg-active-solid;
+    color: $fg-on-white;
+  }
+}
+
+.pm-tile-icon {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 20px;
+}
+
+.pm-tile-label {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pm-scroll {
+  min-height: 128px;
+}
+
+.pm-media-card {
+  border-radius: 12px;
+  padding: 2px;
+  border: 1.5px solid transparent;
+  background-color: transparent;
+  transition: all 140ms ease;
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+
+  &.active {
+    border-color: rgba(255, 255, 255, 0.90);
+  }
+}
+
+.pm-thumb {
+  min-width: 164px;
+  min-height: 92px;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  background-color: #111114;
+}
+
+.pm-media-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: $fg-secondary;
+  padding-bottom: 2px;
+}
+
+scrollbar slider {
+  background-color: rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  min-height: 3px;
+  min-width: 3px;
+}
+
+scrollbar trough {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+}

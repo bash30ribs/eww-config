@@ -1,0 +1,112 @@
+;; ============================================================================
+;; Minimal Monochrome Clipboard Drawer (Screenshots / Text / Files)
+;; Pull down (2-finger glide) on the top bar or press Super + V
+;; ============================================================================
+
+(defwidget clipboard_popup []
+  (box :class "popup-card clip-card" :orientation "v" :space-evenly false :spacing 12
+    ;; Header: 3-Stage Tabs + Quick Actions
+    (centerbox :orientation "h"
+      (box :class "seg-track" :orientation "h" :space-evenly false :spacing 2 :halign "start"
+        (button :class {clip_tab == "image" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/clipboard.sh tab image"
+          "󰄀  Screenshots (${clip_data.image_count})")
+        (button :class {clip_tab == "text" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/clipboard.sh tab text"
+          "󰅍  Text (${clip_data.text_count})")
+        (button :class {clip_tab == "file" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/clipboard.sh tab file"
+          "󰈔  Files (${clip_data.file_count})"))
+      (box)
+      (box :orientation "h" :space-evenly false :spacing 4 :halign "end" :valign "center"
+        (button :class "nav-btn" :tooltip "Capture screenshot"
+          :onclick "~/.config/eww/scripts/clipboard.sh snap" "󰄀")
+        (button :class "nav-btn" :tooltip "Clear unpinned"
+          :onclick "~/.config/eww/scripts/clipboard.sh clear" "󰃢")
+        (button :class "nav-btn" :tooltip "Close"
+          :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))
+
+    ;; Stage 1: Screenshots (Horizontal thumbnail shelf)
+    (box :visible {clip_tab == "image"} :orientation "v" :space-evenly false
+      (label :class "clip-empty" :visible {clip_data.image_count == 0} :halign "center"
+        :text "No screenshots yet")
+      (scroll :visible {clip_data.image_count > 0} :hscroll true :vscroll false :class "clip-scroll-h"
+        (box :orientation "h" :space-evenly false :spacing 10
+          (for img in {clip_data.images}
+            (box :class {img.pinned ? "clip-img-card pinned" : "clip-img-card"} :orientation "v" :space-evenly false :spacing 6
+              (eventbox :class "clip-img-btn"
+                :cursor "grab"
+                :dragvalue {img.uri}
+                :dragtype "file"
+                :onclick "~/.config/eww/scripts/clipboard.sh copy '${img.id}'"
+                (box :class "clip-thumb" :style {img.thumb != "" ? "background-image: url('${img.thumb}');" : ""}))
+              (centerbox :orientation "h"
+                (box :orientation "v" :space-evenly false :halign "start"
+                  (label :class "clip-item-title" :halign "start" :limit-width 14 :text {img.title})
+                  (label :class "meta-text" :halign "start" :show-truncated false :text "${img.dims} · ${img.ago}"))
+                (box)
+                (box :orientation "h" :space-evenly false :spacing 2 :halign "end" :valign "center"
+                  (button :class {img.pinned ? "clip-act active" : "clip-act"}
+                    :onclick "~/.config/eww/scripts/clipboard.sh pin '${img.id}'" "󰐃")
+                  (button :class "clip-act"
+                    :onclick "~/.config/eww/scripts/clipboard.sh delete '${img.id}'" "󰅖"))))))))
+
+    ;; Stage 2: Text snippets (Vertical list)
+    (box :visible {clip_tab == "text"} :orientation "v" :space-evenly false
+      (label :class "clip-empty" :visible {clip_data.text_count == 0} :halign "center"
+        :text "No text copied yet")
+      (scroll :visible {clip_data.text_count > 0} :vscroll true :hscroll false :class "clip-scroll-v"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (for tx in {clip_data.texts}
+            (box :class {tx.pinned ? "clip-row pinned" : "clip-row"} :orientation "h" :space-evenly false :spacing 8
+              (eventbox :class "clip-row-main" :hexpand true
+                :cursor "grab"
+                :dragvalue {tx.drag}
+                :dragtype "text"
+                :onclick "~/.config/eww/scripts/clipboard.sh copy '${tx.id}'"
+                (centerbox :orientation "h"
+                  (label :class "clip-row-text" :halign "start" :limit-width 52 :text {tx.preview})
+                  (box)
+                  (label :class "clip-tag" :halign "end" :text "${tx.tag} · ${tx.ago}")))
+              (button :class {tx.pinned ? "clip-act active" : "clip-act"}
+                :onclick "~/.config/eww/scripts/clipboard.sh pin '${tx.id}'" "󰐃")
+              (button :class "clip-act"
+                :onclick "~/.config/eww/scripts/clipboard.sh delete '${tx.id}'" "󰅖"))))))
+
+    ;; Stage 3: Files (Vertical list)
+    (box :visible {clip_tab == "file"} :orientation "v" :space-evenly false
+      (label :class "clip-empty" :visible {clip_data.file_count == 0} :halign "center"
+        :text "No files copied yet")
+      (scroll :visible {clip_data.file_count > 0} :vscroll true :hscroll false :class "clip-scroll-v"
+        (box :orientation "v" :space-evenly false :spacing 4
+          (for fl in {clip_data.files}
+            (box :class {fl.pinned ? "clip-row pinned" : "clip-row"} :orientation "h" :space-evenly false :spacing 8
+              (eventbox :class "clip-row-main" :hexpand true
+                :cursor "grab"
+                :dragvalue {fl.uri}
+                :dragtype "file"
+                :onclick "~/.config/eww/scripts/clipboard.sh copy '${fl.id}'"
+                (centerbox :orientation "h"
+                  (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
+                    (label :class "clip-ext-badge" :text {fl.ext})
+                    (label :class "clip-row-text" :limit-width 42 :text {fl.filename}))
+                  (box)
+                  (label :class "clip-tag" :halign "end" :text "${fl.size} · ${fl.ago}")))
+              (button :class "clip-act" :tooltip "Open file"
+                :onclick "~/.config/eww/scripts/clipboard.sh open-file '${fl.id}'" "󰏌")
+              (button :class {fl.pinned ? "clip-act active" : "clip-act"}
+                :onclick "~/.config/eww/scripts/clipboard.sh pin '${fl.id}'" "󰐃")
+              (button :class "clip-act"
+                :onclick "~/.config/eww/scripts/clipboard.sh delete '${fl.id}'" "󰅖"))))))))
+
+(defwindow popup_clipboard
+  :monitor 0
+  :geometry (geometry :x "0px" :y "8px" :width "652px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (eventbox
+    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
+    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
+    :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
+    (clipboard_popup)))
