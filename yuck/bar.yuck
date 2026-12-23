@@ -86,6 +86,7 @@
     ;; Audio (slashed speaker + dimmed % when muted)
     (eventbox
       :valign "center"
+      :timeout "1s"
       :onscroll "~/.config/eww/scripts/osd.sh volume $([ '{}' = 'up' ] && echo raise || echo lower) 5"
       (button
         :valign "center"
@@ -100,6 +101,7 @@
     ;; Display
     (eventbox
       :valign "center"
+      :timeout "1s"
       :onscroll "~/.config/eww/scripts/osd.sh brightness $([ '{}' = 'up' ] && echo raise || echo lower) 5"
       (button
         :valign "center"

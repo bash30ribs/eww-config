@@ -1,38 +1,75 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 OSD_TOKEN="$STATE_DIR/eww-osd-token"
+OSD_LATEST="$STATE_DIR/eww-osd-latest"
 OSD_LOCK="$STATE_DIR/eww-osd.lock"
-SCRIPTS="$HOME/.config/eww/scripts"
 
-with_lock() {
-  exec 7>"$OSD_LOCK"
-  flock -w 1 7 || exit 0
+eww_cmd() {
+  timeout 0.8 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
 }
 
-show_osd() {
+eww_query() {
+  timeout 0.6 eww --config "$EWW_CFG" --no-daemonize "$@" 2>/dev/null || true
+}
+
+# Non-blocking latest-value-wins OSD updater:
+# Hardware volume/brightness changes apply IMMEDIATELY with zero lock wait.
+# Rapid swipe/scroll ticks overwrite $OSD_LATEST and exit in <1ms; a single
+# coalesced worker drains straight to the newest real value (zero queue lag).
+publish_osd() {
   local icon="$1" label="$2" pct="${3:--1}"
+  local tmp="${OSD_LATEST}.$$"
+  printf '%s\t%s\t%s\n' "$icon" "$label" "$pct" > "$tmp"
+  mv -f "$tmp" "$OSD_LATEST"
+
   local tok="$$:$(date +%s%N)"
-  local need_open=0
-  with_lock
-  [[ ! -e "$OSD_TOKEN" ]] && need_open=1
   echo "$tok" > "$OSD_TOKEN"
-  eww update osd_icon="$icon" osd_label="$label" osd_pct="$pct" >/dev/null 2>&1 || true
-  if (( need_open == 1 )); then
-    local active
-    active=$(eww active-windows 2>/dev/null || true)
-    if ! grep -q "^osd_win:" <<< "$active"; then
-      eww open osd_win >/dev/null 2>&1 || true
-    fi
+
+  # Try to become the single active UI updater (non-blocking)
+  exec 7>"$OSD_LOCK"
+  if ! flock -n 7; then
+    exit 0
   fi
+
+  local last_line="" cur_line cur_icon cur_label cur_pct need_open active
+  need_open=0
+  active=$(eww_query active-windows)
+  if ! grep -q "^osd_win:" <<< "$active"; then
+    need_open=1
+  fi
+
+  while [[ -r "$OSD_LATEST" ]]; do
+    cur_line=""
+    IFS= read -r cur_line < "$OSD_LATEST" || true
+    [[ -z "$cur_line" || "$cur_line" == "$last_line" ]] && break
+    last_line="$cur_line"
+    IFS=$'\t' read -r cur_icon cur_label cur_pct <<< "$cur_line"
+    eww_cmd update osd_icon="$cur_icon" osd_label="$cur_label" osd_pct="$cur_pct"
+    if (( need_open == 1 )); then
+      eww_cmd open osd_win
+      need_open=0
+    fi
+  done
+
+  # Close cleanly after 1.3s of inactivity without holding the lock
+  local close_tok="$tok"
+  if [[ -r "$OSD_TOKEN" ]]; then
+    IFS= read -r close_tok < "$OSD_TOKEN" || close_tok="$tok"
+  fi
+  exec 7>&-
   (
-    exec 7>&-
-    sleep 1.4
-    with_lock
-    if [[ -r "$OSD_TOKEN" && "$(< "$OSD_TOKEN")" == "$tok" ]]; then
-      rm -f "$OSD_TOKEN"
-      eww close osd_win >/dev/null 2>&1 || true
+    sleep 1.3
+    if [[ -r "$OSD_TOKEN" && "$(< "$OSD_TOKEN")" == "$close_tok" ]]; then
+      exec 7>"$OSD_LOCK"
+      if flock -n 7; then
+        if [[ -r "$OSD_TOKEN" && "$(< "$OSD_TOKEN")" == "$close_tok" ]]; then
+          rm -f "$OSD_TOKEN" "$OSD_LATEST"
+          eww_cmd close osd_win
+        fi
+      fi
     fi
   ) </dev/null >/dev/null 2>&1 &
 }
@@ -61,9 +98,9 @@ case "$domain" in
       icon="󰕾"
     fi
     if [[ "$muted" == "true" ]]; then
-      show_osd "$icon" "Muted" 0
+      publish_osd "$icon" "Muted" 0
     else
-      show_osd "$icon" "${vol}%" "$vol"
+      publish_osd "$icon" "${vol}%" "$vol"
     fi
     ;;
   brightness)
@@ -82,9 +119,9 @@ case "$domain" in
         break
       fi
     done
-    show_osd "󰃠" "${pct}%" "$pct"
+    publish_osd "󰃠" "${pct}%" "$pct"
     ;;
   show)
-    show_osd "${2:-󰋼}" "${3:-}" "${4:--1}"
+    publish_osd "${2:-󰋼}" "${3:-}" "${4:--1}"
     ;;
 esac
