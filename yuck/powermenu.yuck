@@ -52,6 +52,8 @@
           (box :orientation "h" :space-evenly false :spacing 12
             (for t in pm_themes
               (button :class {t.active ? "pm-media-card active" : "pm-media-card"}
+                :timeout "2s"
+                :tooltip {t.name}
                 :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
                 (box :orientation "v" :space-evenly false :spacing 6
                   (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
@@ -62,6 +64,8 @@
           (box :orientation "h" :space-evenly false :spacing 12
             (for w in pm_wallpapers
               (button :class {w.active ? "pm-media-card active" : "pm-media-card"}
+                :timeout "2s"
+                :tooltip {w.name}
                 :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
                 (box :orientation "v" :space-evenly false :spacing 6
                   (box :class "pm-thumb" :style "background-image: url('${w.thumb}');"))))))))))
@@ -72,9 +76,5 @@
   :stacking "overlay"
   :focusable false
   :namespace "eww-powermenu"
-  (eventbox
-    :timeout "1s"
-    :onhover "~/.config/eww/scripts/popup.sh popup-enter"
-    :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "260ms"
-      (pm_widget))))
+  (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "260ms"
+    (pm_widget)))

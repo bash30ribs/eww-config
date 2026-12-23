@@ -97,15 +97,18 @@ def make_thumb(real):
         if vips:
             subprocess.run(
                 [vips, real, "-s", "320x180", "--crop=centre", "-o", out_path + "[Q=80,strip]"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=5
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=12
             )
         elif magick:
             subprocess.run(
                 [magick, real, "-thumbnail", "320x180^", "-gravity", "center", "-extent", "320x180", "-quality", "80", out_path],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=5
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=12
             )
         else:
-            return ""
+            from PIL import Image, ImageOps
+            with Image.open(real) as im:
+                im = ImageOps.fit(im.convert("RGB"), (320, 180))
+                im.save(out_path, "JPEG", quality=80)
     except Exception:
         return ""
     return out_path if os.path.isfile(out_path) else ""
@@ -118,7 +121,6 @@ if os.path.isdir(wp_dir):
         if not entry.is_file() or not entry.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
             continue
         entries.append((entry.name, os.path.realpath(entry.path)))
-entries = entries[:24]
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
     thumbs = list(ex.map(lambda it: make_thumb(it[1]), entries))
@@ -159,9 +161,9 @@ case "$cmd" in
     name="${2:-}"
     if [[ -n "$name" ]]; then
       if command -v qdeck-theme-switch >/dev/null 2>&1; then
-        qdeck-theme-switch "$name" >/dev/null 2>&1 &
+        setsid -f qdeck-theme-switch switch "$name" >/dev/null 2>&1 </dev/null
       elif command -v theme-switch >/dev/null 2>&1; then
-        theme-switch "$name" >/dev/null 2>&1 &
+        setsid -f theme-switch "$name" >/dev/null 2>&1 </dev/null
       fi
     fi
     "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
@@ -170,11 +172,21 @@ case "$cmd" in
     path="${2:-}"
     if [[ -n "$path" && -f "$path" ]]; then
       if command -v awww >/dev/null 2>&1; then
-        awww img "$path" --transition-type fade --transition-duration 0.4 >/dev/null 2>&1 &
+        if ! pgrep -x awww-daemon >/dev/null 2>&1 && command -v awww-daemon >/dev/null 2>&1; then
+          setsid -f awww-daemon >/dev/null 2>&1 </dev/null
+          sleep 0.2
+        fi
+        setsid -f awww img "$path" --transition-type fade --transition-duration 0.4 >/dev/null 2>&1 </dev/null
+      elif command -v qdeck-wallpaper >/dev/null 2>&1; then
+        setsid -f qdeck-wallpaper apply "$path" >/dev/null 2>&1 </dev/null
       elif command -v hyprctl >/dev/null 2>&1; then
         hyprctl hyprpaper wallpaper ",$path" >/dev/null 2>&1 || true
       fi
       ln -sfn "$path" "$THEMES_DIR/current/default.png" 2>/dev/null || true
+      cur_theme=$(timeout 0.6 eww --config "$EWW_CFG" --no-daemonize get bar_theme 2>/dev/null || echo "")
+      if [[ "$cur_theme" == "wall" ]]; then
+        ( sleep 0.45; "$EWW_CFG/scripts/theme.sh" set wall ) </dev/null >/dev/null 2>&1 &
+      fi
     fi
     "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     ;;

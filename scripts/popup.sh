@@ -478,7 +478,8 @@ case "$cmd" in
       run_fold_cascade "powermenu"
       # Load theme/wallpaper thumbnails asynchronously so the lock is never held
       ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
-      schedule_popup_close
+      # Keep powermenu / themes / wallpapers open until picked, toggled, or backdrop clicked
+      rm -f "$POPUP_TOKEN"
     fi
     ;;
   toggle-bar)
