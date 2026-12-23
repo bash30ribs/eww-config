@@ -17,7 +17,7 @@
           :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
       (box)
       (button :class "nav-btn" :halign "end"
-        :onclick "eww close powermenu" "󰅖"))
+        :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
 
     ;; Session View
     (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :spacing 16

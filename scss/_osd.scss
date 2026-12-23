@@ -1,11 +1,27 @@
 // Minimal monochrome bottom OSD capsule
 
+@keyframes osd-emerge {
+  from {
+    margin-top: 8px;
+    margin-left: 10px;
+    margin-right: 10px;
+    opacity: 0;
+  }
+  to {
+    margin-top: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+    opacity: 1;
+  }
+}
+
 .osd-card {
   background-color: rgba(12, 13, 17, 0.97);
   color: $fg-primary;
   border: 1px solid $hairline;
   border-radius: 999px;
   padding: 8px 18px;
+  animation: osd-emerge 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .osd-icon {

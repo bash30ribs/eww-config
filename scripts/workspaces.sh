@@ -56,7 +56,7 @@ listen_sock() {
         case "$line" in
           submap*)
             cur_submap="${line#submap>>}"
-            [[ "$cur_submap" == "default" ]] && cur_submap=""
+            [[ "$cur_submap" == "default" || "$cur_submap" == "eww-launcher" ]] && cur_submap=""
             emit_win "$cur_submap"
             ;;
           activewindow*|activewindowv2*|focusedmon*|closewindow*|workspace*)

@@ -9,7 +9,7 @@
   :geometry (geometry :x "0px" :y "0px" :width "100%" :height "100%" :anchor "top left")
   :stacking "overlay"
   :focusable false
-  :namespace "eww-popup"
+  :namespace "eww-backdrop"
   (eventbox
     :class "popup-backdrop"
     :onclick "~/.config/eww/scripts/popup.sh close-all"

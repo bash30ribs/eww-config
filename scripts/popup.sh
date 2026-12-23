@@ -65,6 +65,7 @@ close_from_snapshot() {
 close_all_now() {
   local active="${1:-}"
   [[ -z "$active" ]] && active=$(eww active-windows 2>/dev/null || true)
+  leave_launcher_submap
   clear_open_flags
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
@@ -72,6 +73,81 @@ close_all_now() {
   else
     eww update active_popup="" >/dev/null 2>&1 || true
   fi
+}
+
+enter_launcher_submap() {
+  hyprctl dispatch 'hl.dsp.submap("eww-launcher")' >/dev/null 2>&1 || true
+}
+
+leave_launcher_submap() {
+  local sm
+  sm=$(hyprctl submap 2>/dev/null || echo "")
+  if [[ "$sm" == "eww-launcher" ]]; then
+    hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
+  fi
+}
+
+popup_width() {
+  case "$1" in
+    audio)      echo 290 ;;
+    battery)    echo 264 ;;
+    bluetooth)  echo 276 ;;
+    brightness) echo 276 ;;
+    calendar)   echo 532 ;;
+    cc)         echo 308 ;;
+    media)      echo 318 ;;
+    network)    echo 292 ;;
+    notifs)     echo 360 ;;
+    clipboard)  echo 704 ;;
+    snip)       echo 344 ;;
+    launcher)   echo 560 ;;
+    *)          echo 300 ;;
+  esac
+}
+
+calc_popup_pos() {
+  local name="$1"
+  local w mon_w cx cy pos_x pos_y
+  w=$(popup_width "$name")
+  case "$name" in
+    launcher)
+      pos_y=110
+      ;;
+    snip)
+      pos_y=10
+      ;;
+    *)
+      pos_y=0
+      ;;
+  esac
+  read -r mon_w cx cy < <(
+    python3 - <<'PY' 2>/dev/null || echo "1920 960 999"
+import json, subprocess
+try:
+    mons = json.loads(subprocess.check_output(["hyprctl", "monitors", "-j"], timeout=0.6))
+    mon = next((m for m in mons if m.get("focused")), mons[0])
+    mw = int(mon["width"] / (mon.get("scale") or 1))
+    mx = int(mon.get("x", 0))
+    my = int(mon.get("y", 0))
+    cp = subprocess.check_output(["hyprctl", "cursorpos"], text=True, timeout=0.6).strip()
+    cx, cy = [int(p.strip()) for p in cp.split(",")]
+    print(f"{mw} {cx - mx} {cy - my}")
+except Exception:
+    print("1920 960 999")
+PY
+  )
+  # If clicked on/near the top bar, anchor directly beneath the clicked button.
+  # For centered overlays (launcher/clipboard/snip) or hotkey launches, center cleanly.
+  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" ]] && (( cy <= 56 )); then
+    pos_x=$(( cx - w / 2 ))
+  else
+    pos_x=$(( (mon_w - w) / 2 ))
+  fi
+  local max_x=$(( mon_w - w - 12 ))
+  (( max_x < 12 )) && max_x=12
+  (( pos_x < 12 )) && pos_x=12
+  (( pos_x > max_x )) && pos_x=$max_x
+  echo "${pos_x}x${pos_y}"
 }
 
 schedule_popup_close() {
@@ -108,17 +184,24 @@ refresh_popup() {
 
 open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
+  local pos
   rm -f "$POPUP_HOVERED"
+  if [[ "$name" != "launcher" ]]; then
+    leave_launcher_submap
+  fi
   close_from_snapshot "$active" "$target" 0 1
   set_open_flag "$name"
+  pos=$(calc_popup_pos "$name")
   eww update bar_expanded=true active_popup="$name" "${extra_vars[@]}" >/dev/null 2>&1 || true
-  if grep -q "^popup_backdrop:" <<< "$active"; then
-    eww open "$target" >/dev/null 2>&1 || true
-  else
-    eww open-many popup_backdrop "$target" >/dev/null 2>&1 || true
+  if ! grep -q "^popup_backdrop:" <<< "$active"; then
+    eww open popup_backdrop >/dev/null 2>&1 || true
+  fi
+  eww open "$target" --anchor "top left" --pos "$pos" >/dev/null 2>&1 || true
+  if [[ "$name" == "launcher" ]]; then
+    enter_launcher_submap
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
-  # Launcher & Snipping HUD stay open until acted on or backdrop clicked
+  # Launcher & Snipping HUD stay open until acted on, Esc, or backdrop clicked
   if [[ "$name" != "launcher" && "$name" != "snip" ]]; then
     schedule_popup_close
   else

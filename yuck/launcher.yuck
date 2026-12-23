@@ -51,5 +51,5 @@
   :geometry (geometry :x "0px" :y "110px" :width "560px" :anchor "top center")
   :stacking "overlay"
   :focusable true
-  :namespace "eww-popup"
+  :namespace "eww-launcher"
   (launcher_popup))

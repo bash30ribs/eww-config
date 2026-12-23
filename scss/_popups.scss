@@ -4,12 +4,49 @@
   background-color: rgba(0, 0, 0, 0.01);
 }
 
+// Origin-aware emergence animations (pairs with Hyprland 165Hz layer animations)
+@keyframes popup-emerge-top {
+  from {
+    margin-top: 0px;
+    margin-bottom: 12px;
+    margin-left: 16px;
+    margin-right: 16px;
+    opacity: 0;
+  }
+  to {
+    margin-top: 8px;
+    margin-bottom: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+    opacity: 1;
+  }
+}
+
+@keyframes popup-emerge-center {
+  from {
+    margin-top: 10px;
+    margin-bottom: 0px;
+    margin-left: 20px;
+    margin-right: 20px;
+    opacity: 0;
+  }
+  to {
+    margin-top: 0px;
+    margin-bottom: 0px;
+    margin-left: 0px;
+    margin-right: 0px;
+    opacity: 1;
+  }
+}
+
 .popup-card {
   background-color: $bg-popup;
   color: $fg-primary;
   border: 1px solid $hairline;
   border-radius: 14px;
   padding: 14px;
+  margin-top: 8px;
+  animation: popup-emerge-top 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .card-title {
@@ -777,6 +814,8 @@
 // 4-Mode Spotlight App Drawer / Launcher
 .launcher-card {
   padding: 14px;
+  margin-top: 0px;
+  animation: popup-emerge-center 210ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .launcher-search-row {
