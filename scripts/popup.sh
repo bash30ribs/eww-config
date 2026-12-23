@@ -88,19 +88,13 @@ run_fold_cascade() {
   echo "$tok" > "$FOLD_TOKEN"
   (
     exec 8>&-
-    # Let GTK3 paint frame 0 collapsed at the button edge before unrolling
-    sleep 0.03
+    # Let GTK3 paint frame 0 collapsed flush under the origin pill, then roll out
+    # in one continuous GPU-smooth sweep (zero jerky multi-step height thrashing).
+    sleep 0.025
     if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
       exit 0
     fi
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || exit 0
-    for step in 2 3 4; do
-      sleep 0.045
-      if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
-        exit 0
-      fi
-      timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold="$step" >/dev/null 2>&1 || exit 0
-    done
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=4 >/dev/null 2>&1 || exit 0
   ) </dev/null >/dev/null 2>&1 &
 }
 

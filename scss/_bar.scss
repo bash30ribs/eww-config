@@ -161,17 +161,17 @@
 }
 
 .bar-btn {
-  color: $fg-secondary;
+  color: rgba(255, 255, 255, 0.92);
   background-color: transparent;
-  padding: 4px 2px;
+  padding: 4px 3px;
   transition: color 140ms ease;
 
   &.on {
-    color: $fg-primary;
+    color: #ffffff;
   }
 
   &.dim {
-    color: $fg-muted;
+    color: rgba(255, 255, 255, 0.58);
   }
 
   &.bat-low {
@@ -198,14 +198,16 @@
 .bar-icon {
   font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 15px;
-  padding: 0 2px;
+  min-width: 20px;
+  padding: 0 3px;
 }
 
 .bar-icon-sm {
   font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 12px;
+  min-width: 14px;
   color: $fg-primary;
-  padding: 0 1px;
+  padding: 0 2px;
 }
 
 .bar-ka-dot {
