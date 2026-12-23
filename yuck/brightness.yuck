@@ -42,4 +42,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (brightness_popup)))
+    (revealer :reveal {popup_revealed == "brightness"} :transition "slidedown" :duration "180ms"
+      (brightness_popup))))

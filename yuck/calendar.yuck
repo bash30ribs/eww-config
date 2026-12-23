@@ -83,4 +83,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (calendar_popup)))
+    (revealer :reveal {popup_revealed == "calendar"} :transition "slidedown" :duration "180ms"
+      (calendar_popup))))

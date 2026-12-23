@@ -46,4 +46,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (notifs_popup)))
+    (revealer :reveal {popup_revealed == "notifs"} :transition "slidedown" :duration "180ms"
+      (notifs_popup))))

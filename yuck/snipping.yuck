@@ -54,4 +54,5 @@
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"
-  (snip_popup))
+  (revealer :reveal {popup_revealed == "snip"} :transition "slidedown" :duration "180ms"
+    (snip_popup)))

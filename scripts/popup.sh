@@ -64,14 +64,26 @@ close_from_snapshot() {
 
 close_all_now() {
   local active="${1:-}"
+  local was_revealed=0
   [[ -z "$active" ]] && active=$(eww active-windows 2>/dev/null || true)
   leave_launcher_submap
   clear_open_flags
+  # Retract revealed bar/powermenu popups smoothly back into their origin button
+  for p in popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_snip popup_notifs powermenu; do
+    if grep -q "^${p}:" <<< "$active"; then
+      was_revealed=1
+      break
+    fi
+  done
+  if (( was_revealed == 1 )); then
+    eww update popup_revealed="" >/dev/null 2>&1 || true
+    sleep 0.16
+  fi
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
-    eww update active_popup="" bar_expanded=false >/dev/null 2>&1 || true
+    eww update active_popup="" popup_revealed="" bar_expanded=false >/dev/null 2>&1 || true
   else
-    eww update active_popup="" >/dev/null 2>&1 || true
+    eww update active_popup="" popup_revealed="" >/dev/null 2>&1 || true
   fi
 }
 
@@ -192,13 +204,16 @@ open_target_fast() {
   close_from_snapshot "$active" "$target" 0 1
   set_open_flag "$name"
   pos=$(calc_popup_pos "$name")
-  eww update bar_expanded=true active_popup="$name" "${extra_vars[@]}" >/dev/null 2>&1 || true
+  eww update bar_expanded=true active_popup="$name" popup_revealed="" "${extra_vars[@]}" >/dev/null 2>&1 || true
   if ! grep -q "^popup_backdrop:" <<< "$active"; then
     eww open popup_backdrop >/dev/null 2>&1 || true
   fi
   eww open "$target" --anchor "top left" --pos "$pos" >/dev/null 2>&1 || true
   if [[ "$name" == "launcher" ]]; then
     enter_launcher_submap
+  else
+    # Trigger smooth top-edge revealer unfold right out of the clicked button
+    eww update popup_revealed="$name" >/dev/null 2>&1 || true
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
   # Launcher & Snipping HUD stay open until acted on, Esc, or backdrop clicked
@@ -389,13 +404,13 @@ case "$cmd" in
       rm -f "$POPUP_HOVERED"
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
-      eww update active_popup="" >/dev/null 2>&1 || true
+      eww update active_popup="" popup_revealed="" >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab"
-      if grep -q "^popup_backdrop:" <<< "$active"; then
-        eww open powermenu >/dev/null 2>&1 || true
-      else
-        eww open-many popup_backdrop powermenu >/dev/null 2>&1 || true
+      if ! grep -q "^popup_backdrop:" <<< "$active"; then
+        eww open popup_backdrop >/dev/null 2>&1 || true
       fi
+      eww open powermenu >/dev/null 2>&1 || true
+      eww update popup_revealed="powermenu" >/dev/null 2>&1 || true
       schedule_popup_close
     fi
     ;;

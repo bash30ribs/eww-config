@@ -9,6 +9,7 @@
 (defvar wall_notch "#000000")
 (defvar wall_popup "rgba(12, 13, 17, 0.99)")
 (defvar active_popup "")
+(defvar popup_revealed "")
 (defvar pm_tab "session")
 (defvar clip_tab "image")
 (defvar clip_query "")

@@ -140,4 +140,5 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
-    (clipboard_popup)))
+    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration "180ms"
+      (clipboard_popup))))

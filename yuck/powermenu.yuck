@@ -66,4 +66,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (pm_widget)))
+    (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "180ms"
+      (pm_widget))))

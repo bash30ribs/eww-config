@@ -51,4 +51,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (bluetooth_popup)))
+    (revealer :reveal {popup_revealed == "bluetooth"} :transition "slidedown" :duration "180ms"
+      (bluetooth_popup))))

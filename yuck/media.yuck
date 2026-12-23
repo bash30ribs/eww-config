@@ -46,4 +46,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (media_popup)))
+    (revealer :reveal {popup_revealed == "media"} :transition "slidedown" :duration "180ms"
+      (media_popup))))

@@ -70,4 +70,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (network_popup)))
+    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration "180ms"
+      (network_popup))))

@@ -53,4 +53,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (audio_popup)))
+    (revealer :reveal {popup_revealed == "audio"} :transition "slidedown" :duration "180ms"
+      (audio_popup))))
