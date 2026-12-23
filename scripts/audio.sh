@@ -73,7 +73,7 @@ case "$cmd" in
         case "$line" in
           *"'change' on sink "*|*"'new' on sink "*|*"'remove' on sink "*|*"'change' on source "*|*"'change' on server "*)
             now_ms=$(date +%s%3N)
-            if (( now_ms - last_ms >= 80 )); then
+            if (( now_ms - last_ms >= 30 )); then
               last_ms="$now_ms"
               get_state
             fi

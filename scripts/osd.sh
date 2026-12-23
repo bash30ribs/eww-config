@@ -14,13 +14,17 @@ with_lock() {
 show_osd() {
   local icon="$1" label="$2" pct="${3:--1}"
   local tok="$$:$(date +%s%N)"
-  local active
+  local need_open=0
   with_lock
+  [[ ! -e "$OSD_TOKEN" ]] && need_open=1
   echo "$tok" > "$OSD_TOKEN"
   eww update osd_icon="$icon" osd_label="$label" osd_pct="$pct" >/dev/null 2>&1 || true
-  active=$(eww active-windows 2>/dev/null || true)
-  if ! grep -q "^osd_win:" <<< "$active"; then
-    eww open osd_win >/dev/null 2>&1 || true
+  if (( need_open == 1 )); then
+    local active
+    active=$(eww active-windows 2>/dev/null || true)
+    if ! grep -q "^osd_win:" <<< "$active"; then
+      eww open osd_win >/dev/null 2>&1 || true
+    fi
   fi
   (
     exec 7>&-
@@ -37,15 +41,25 @@ domain="${1:-show}"
 case "$domain" in
   volume)
     act="${2:-raise}"
+    step="${3:-5}"
     case "$act" in
-      raise) "$SCRIPTS/audio.sh" raise "${3:-5}" ;;
-      lower) "$SCRIPTS/audio.sh" lower "${3:-5}" ;;
-      mute)  "$SCRIPTS/audio.sh" mute ;;
+      raise) wpctl --no-osd set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${step}%+" >/dev/null 2>&1 || true ;;
+      lower) wpctl --no-osd set-volume @DEFAULT_AUDIO_SINK@ "${step}%-" >/dev/null 2>&1 || true ;;
+      mute)  wpctl --no-osd set-mute @DEFAULT_AUDIO_SINK@ toggle >/dev/null 2>&1 || true ;;
     esac
-    st=$("$SCRIPTS/audio.sh" get)
-    vol=$(echo "$st" | jq -r '.vol')
-    muted=$(echo "$st" | jq -r '.muted')
-    icon=$(echo "$st" | jq -r '.icon')
+    raw=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo "Volume: 0.00")
+    vol=$(awk '{ printf "%d", ($2 * 100 + 0.5) }' <<< "$raw")
+    muted=false
+    [[ "$raw" == *"[MUTED]"* ]] && muted=true
+    if [[ "$muted" == "true" || "$vol" -le 0 ]]; then
+      icon="󰝟"
+    elif [[ "$vol" -lt 35 ]]; then
+      icon="󰕿"
+    elif [[ "$vol" -lt 70 ]]; then
+      icon="󰖀"
+    else
+      icon="󰕾"
+    fi
     if [[ "$muted" == "true" ]]; then
       show_osd "$icon" "Muted" 0
     else
@@ -54,12 +68,20 @@ case "$domain" in
     ;;
   brightness)
     act="${2:-raise}"
+    step="${3:-5}"
     case "$act" in
-      raise) "$SCRIPTS/brightness.sh" raise "${3:-5}" ;;
-      lower) "$SCRIPTS/brightness.sh" lower "${3:-5}" ;;
+      raise) brightnessctl -c backlight set "${step}%+" >/dev/null 2>&1 || true ;;
+      lower) brightnessctl -c backlight set "${step}%-" >/dev/null 2>&1 || true ;;
     esac
-    st=$("$SCRIPTS/brightness.sh" get)
-    pct=$(echo "$st" | jq -r '.pct')
+    pct=100
+    for dev in /sys/class/backlight/*; do
+      if [[ -r "$dev/brightness" && -r "$dev/max_brightness" ]]; then
+        cur=$(< "$dev/brightness")
+        max=$(< "$dev/max_brightness")
+        (( max > 0 )) && pct=$(( cur * 100 / max ))
+        break
+      fi
+    done
     show_osd "󰃠" "${pct}%" "$pct"
     ;;
   show)
