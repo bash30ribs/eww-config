@@ -9,7 +9,12 @@ eww_cmd() {
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 CPU_STATE="$STATE_DIR/eww-cpu-prev.json"
 KA_PID_FILE="$STATE_DIR/eww-keepawake.pid"
-DND_FILE="$HOME/.local/state/quickshell/notifications.json"
+DND_FILE="$HOME/.local/state/eww/notifications.json"
+LEGACY_DND_FILE="$HOME/.local/state/quickshell/notifications.json"
+if [[ ! -e "$DND_FILE" && -r "$LEGACY_DND_FILE" ]]; then
+  mkdir -p "$(dirname "$DND_FILE")"
+  cp -f "$LEGACY_DND_FILE" "$DND_FILE" 2>/dev/null || true
+fi
 
 get_cpu_and_peak() {
   python3 - "$CPU_STATE" <<'PY'

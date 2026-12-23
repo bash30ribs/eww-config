@@ -24,12 +24,13 @@
       (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
         :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
 
-    ;; Results List (Up/Down moves highlight, Enter launches selected)
-    (box :orientation "v" :space-evenly false
-      (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
-        :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
-      (scroll :visible {launcher_data.count > 0} :vscroll true :hscroll false :class "launcher-scroll"
-        (box :orientation "v" :space-evenly false :spacing 4
+    ;; Results List (Up/Down moves highlight & slides viewport, Enter launches selected)
+    (eventbox
+      :onscroll "~/.config/eww/scripts/launcher.py move $([ '{}' = 'up' ] && echo up || echo down)"
+      (box :orientation "v" :space-evenly false :spacing 6
+        (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
+          :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
+        (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
           (for item in {launcher_data.items}
             (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
               :onclick "~/.config/eww/scripts/launcher.py launch '${item.id}'"
@@ -40,7 +41,9 @@
                   (label :class "launcher-glyph" :visible {item.icon == ""} :text {item.glyph}))
                 (box :orientation "v" :space-evenly false :spacing 1 :hexpand true :valign "center"
                   (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
-                  (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))))))
+                  (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
+        (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
+          :text {launcher_data.pos_label})))) )
 
 (defwindow popup_launcher
   :monitor 0

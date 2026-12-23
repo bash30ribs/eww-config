@@ -20,7 +20,8 @@ import time
 import gi
 from gi.repository import GLib, Gio
 
-DND_FILE = os.path.expanduser("~/.local/state/quickshell/notifications.json")
+DND_FILE = os.path.expanduser("~/.local/state/eww/notifications.json")
+LEGACY_DND_FILE = os.path.expanduser("~/.local/state/quickshell/notifications.json")
 HIST_FILE = os.path.expanduser("~/.local/state/eww/notif-history.json")
 MAX_HISTORY = 20
 DISMISS_MS = int(os.environ.get("EWW_NOTIF_MS", "2800"))
@@ -45,6 +46,9 @@ INTROSPECTION_XML = """
       <arg type="u" name="id" direction="in"/>
     </method>
     <method name="ClearHistory"/>
+    <method name="DismissHistory">
+      <arg type="s" name="hid" direction="in"/>
+    </method>
     <method name="RefreshHistory"/>
     <method name="GetCapabilities">
       <arg type="as" name="capabilities" direction="out"/>
@@ -127,23 +131,27 @@ def save_history(items):
 def history_view(items):
     out = []
     for it in items[:MAX_HISTORY]:
+        ts = float(it.get("ts", 0))
+        hid = str(it.get("hid") or f'{it.get("id", 0)}-{int(ts * 1000)}')
         out.append({
+            "hid": hid,
             "id": int(it.get("id", 0)),
             "app": str(it.get("app", "")),
             "summary": str(it.get("summary", "")).replace("\\", "\\\\"),
             "body": str(it.get("body", "")).replace("\\", "\\\\"),
             "icon": str(it.get("icon", "󰂚")),
             "urgency": int(it.get("urgency", 1)),
-            "ts": float(it.get("ts", 0)),
-            "ago": format_ago(it.get("ts", 0)),
+            "ts": ts,
+            "ago": format_ago(ts),
         })
     return out
 
 
-def empty_payload(history=None):
+def empty_payload(history=None, clock_hidden=False):
     hv = history_view(history or [])
     return {
         "active": False,
+        "clock_hidden": bool(clock_hidden),
         "id": 0,
         "app": "",
         "summary": "",
@@ -166,6 +174,13 @@ def emit(payload):
 
 
 def is_dnd():
+    if not os.path.exists(DND_FILE) and os.path.exists(LEGACY_DND_FILE):
+        try:
+            os.makedirs(os.path.dirname(DND_FILE), exist_ok=True)
+            with open(LEGACY_DND_FILE, "r", encoding="utf-8") as src, open(DND_FILE, "w", encoding="utf-8") as dst:
+                dst.write(src.read())
+        except Exception:
+            pass
     try:
         with open(DND_FILE, "r", encoding="utf-8") as f:
             return bool(json.load(f).get("dnd") is True)
@@ -222,9 +237,12 @@ class NotchNotifyServer:
         self.next_id = 1
         self.current_id = 0
         self.timer_id = 0
+        self.stage_timer_id = 0
+        self.clock_hidden = False
         self.reg_id = 0
         self.owner_id = 0
         self.active_payload = None
+        self.pending_payload = None
         self.history = load_history()
         self.node_info = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
 
@@ -232,10 +250,11 @@ class NotchNotifyServer:
         hv = history_view(self.history)
         if self.active_payload:
             p = dict(self.active_payload)
+            p["clock_hidden"] = True
             p["count"] = len(hv)
             p["history"] = hv
             return p
-        return empty_payload(self.history)
+        return empty_payload(self.history, clock_hidden=self.clock_hidden)
 
     def start(self):
         self.owner_id = Gio.bus_own_name(
@@ -262,8 +281,11 @@ class NotchNotifyServer:
     def on_name_lost(self, _conn, _name):
         # Yield cleanly if another daemon replaces us
         self.cancel_timer()
+        self.cancel_stage_timer()
+        self.clock_hidden = False
         self.active_payload = None
-        emit(empty_payload(self.history))
+        self.pending_payload = None
+        emit(empty_payload(self.history, clock_hidden=False))
 
     def cancel_timer(self):
         if self.timer_id:
@@ -272,6 +294,30 @@ class NotchNotifyServer:
             except Exception:
                 pass
             self.timer_id = 0
+
+    def cancel_stage_timer(self):
+        if self.stage_timer_id:
+            try:
+                GLib.source_remove(self.stage_timer_id)
+            except Exception:
+                pass
+            self.stage_timer_id = 0
+
+    def _show_staged(self):
+        self.stage_timer_id = 0
+        if self.pending_payload:
+            self.active_payload = self.pending_payload
+            self.pending_payload = None
+            emit(self.current_payload())
+            self.timer_id = GLib.timeout_add(DISMISS_MS, self.on_timeout)
+        return False
+
+    def _restore_clock(self):
+        self.stage_timer_id = 0
+        if not self.active_payload and not self.pending_payload:
+            self.clock_hidden = False
+            emit(empty_payload(self.history, clock_hidden=False))
+        return False
 
     def emit_closed_signal(self, nid, reason):
         if self.conn and nid:
@@ -288,10 +334,16 @@ class NotchNotifyServer:
 
     def dismiss(self, reason=1):
         self.cancel_timer()
+        self.cancel_stage_timer()
         nid = self.current_id
         self.current_id = 0
         self.active_payload = None
-        emit(empty_payload(self.history))
+        self.pending_payload = None
+        # Step 1: smoothly retract notification pill while clock stays hidden
+        self.clock_hidden = True
+        emit(empty_payload(self.history, clock_hidden=True))
+        # Step 2: once notification pill has collapsed, smoothly reveal clock back centered
+        self.stage_timer_id = GLib.timeout_add(230, self._restore_clock)
         if nid:
             self.emit_closed_signal(nid, reason)
         return False
@@ -322,6 +374,17 @@ class NotchNotifyServer:
 
         if method == "ClearHistory":
             self.history = []
+            save_history(self.history)
+            emit(self.current_payload())
+            invocation.return_value(None)
+            return
+
+        if method == "DismissHistory":
+            target_hid = str(params.unpack()[0])
+            self.history = [
+                it for it in self.history
+                if str(it.get("hid") or f'{it.get("id", 0)}-{int(float(it.get("ts", 0)) * 1000)}') != target_hid
+            ]
             save_history(self.history)
             emit(self.current_payload())
             invocation.return_value(None)
@@ -358,22 +421,24 @@ class NotchNotifyServer:
             plain = f"{c_sum} · {c_body}" if (c_sum and c_body) else (c_sum or c_body or "Notification")
 
             # Persist notification into rolling history
+            now_ts = time.time()
+            hid = f"{nid}-{int(now_ts * 1000)}"
             self.history.insert(0, {
+                "hid": hid,
                 "id": nid,
                 "app": c_app,
                 "summary": c_sum or c_app or "Notification",
                 "body": c_body,
                 "icon": icon,
                 "urgency": urgency,
-                "ts": time.time(),
+                "ts": now_ts,
             })
             self.history = self.history[:MAX_HISTORY]
             save_history(self.history)
 
-            self.cancel_timer()
-            self.current_id = nid
-            self.active_payload = {
+            payload = {
                 "active": True,
+                "clock_hidden": True,
                 "id": nid,
                 "app": c_app,
                 "summary": c_sum,
@@ -383,8 +448,23 @@ class NotchNotifyServer:
                 "icon": icon,
                 "urgency": urgency,
             }
-            emit(self.current_payload())
-            self.timer_id = GLib.timeout_add(DISMISS_MS, self.on_timeout)
+
+            self.cancel_timer()
+            self.cancel_stage_timer()
+            self.current_id = nid
+            if not self.clock_hidden and not self.active_payload:
+                # Step 1: smoothly fade & collapse the clock out of center first
+                self.clock_hidden = True
+                self.pending_payload = payload
+                emit(empty_payload(self.history, clock_hidden=True))
+                # Step 2: once clock is gone, symmetrically expand notification from dead center
+                self.stage_timer_id = GLib.timeout_add(170, self._show_staged)
+            else:
+                self.clock_hidden = True
+                self.pending_payload = None
+                self.active_payload = payload
+                emit(self.current_payload())
+                self.timer_id = GLib.timeout_add(DISMISS_MS, self.on_timeout)
             invocation.return_value(GLib.Variant("(u)", (nid,)))
             return
 
@@ -399,6 +479,7 @@ def main():
 
     def _quit(*_):
         server.cancel_timer()
+        server.cancel_stage_timer()
         loop.quit()
 
     signal.signal(signal.SIGTERM, _quit)

@@ -52,7 +52,7 @@
     (bar_media_pill)
     (label :class "bar-win-title" :valign "center"
       :visible {!media.pill_active && active_win.submap == "" && active_win.has_title}
-      :show-truncated true :limit-width 18 :text {active_win.title})))
+      :show-truncated false :text {active_win.title})))
 
 (defwidget bar_clock []
   (button
@@ -166,21 +166,26 @@
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
       (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : "notch-body style-${bar_style} theme-${bar_theme}"}
            :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}
-           :orientation "h" :space-evenly false :valign "center"
+           :orientation "h" :space-evenly false :valign "center" :halign "center"
         (revealer
-          :reveal {!notif.active && bar_expanded}
+          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
           :transition "none"
           :duration "0ms"
           :valign "center"
           (bar_left))
         (revealer
-          :reveal {!notif.active}
-          :transition "crossfade"
-          :duration "220ms"
+          :reveal {!notif.clock_hidden && !notif.active}
+          :transition "slideleft"
+          :duration "160ms"
           :valign "center"
-          (bar_clock))
+          (revealer
+            :reveal {!notif.clock_hidden && !notif.active}
+            :transition "crossfade"
+            :duration "150ms"
+            :valign "center"
+            (bar_clock)))
         (revealer
-          :reveal {!notif.active && bar_expanded}
+          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
           :transition "none"
           :duration "0ms"
           :valign "center"
@@ -188,13 +193,15 @@
         (revealer
           :reveal {notif.active}
           :transition "slideright"
-          :duration "300ms"
+          :duration "240ms"
           :valign "center"
+          :halign "center"
           (revealer
             :reveal {notif.active}
             :transition "crossfade"
-            :duration "260ms"
+            :duration "220ms"
             :valign "center"
+            :halign "center"
             (bar_notif))))
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-right.svg"))))
 

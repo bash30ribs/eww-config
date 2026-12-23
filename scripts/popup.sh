@@ -150,7 +150,7 @@ leave_launcher_submap() {
 popup_width() {
   case "$1" in
     audio)      echo 290 ;;
-    battery)    echo 264 ;;
+    battery)    echo 276 ;;
     bluetooth)  echo 276 ;;
     brightness) echo 276 ;;
     calendar)   echo 532 ;;
@@ -246,7 +246,10 @@ refresh_popup() {
     bluetooth)  eww_cmd update bluetooth="$("$HOME/.config/eww/scripts/bluetooth.sh" get)" ;;
     clipboard)  "$HOME/.config/eww/scripts/clipboard.sh" sync >/dev/null 2>&1 || true ;;
     media)      eww_cmd update media="$("$HOME/.config/eww/scripts/media.sh" get)" ;;
-    launcher)   "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true ;;
+    launcher)
+      # Prepared synchronously before open so typing never gets wiped
+      true
+      ;;
     snip)       "$HOME/.config/eww/scripts/snipping.sh" state >/dev/null 2>&1 || true ;;
     notifs)     "$HOME/.config/eww/scripts/notify.sh" refresh >/dev/null 2>&1 || true ;;
   esac
@@ -265,6 +268,9 @@ open_target_fast() {
   eww_cmd update bar_expanded=true active_popup="$name" popup_revealed="" popup_fold=0 popup_origin_x="$origin_x" "${extra_vars[@]}"
   if ! grep -q "^popup_backdrop:" <<< "$active"; then
     eww_cmd open popup_backdrop
+  fi
+  if [[ "$name" == "launcher" ]]; then
+    "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
   fi
   eww_cmd open "$target" --anchor "top left" --pos "$pos"
   if [[ "$name" == "launcher" ]]; then

@@ -7,8 +7,10 @@ THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/eww/thumbs"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 PM_TAB_FILE="$STATE_DIR/eww-pm-tab"
 PM_SEL_FILE="$STATE_DIR/eww-pm-sel"
+PM_OFF_FILE="$STATE_DIR/eww-pm-off"
 PM_THEMES_CACHE="$STATE_DIR/eww-pm-themes.json"
 PM_WPS_CACHE="$STATE_DIR/eww-pm-wallpapers.json"
+PM_VIEW_SIZE=5
 
 eww_cmd() {
   timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
@@ -16,29 +18,40 @@ eww_cmd() {
 
 annotate_and_save() {
   local cache_file="$1" json_in="$2" initial_sel="${3:-auto}"
-  python3 - "$cache_file" "$PM_SEL_FILE" "$initial_sel" <<'PY' "$json_in"
+  python3 - "$cache_file" "$PM_SEL_FILE" "$PM_OFF_FILE" "$PM_VIEW_SIZE" "$initial_sel" <<'PY' "$json_in"
 import json, sys
-cache_file, sel_file, init_sel, raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+cache_file, sel_file, off_file, vsize_s, init_sel, raw = sys.argv[1:7]
+vsize = int(vsize_s)
 try:
     items = json.loads(raw or "[]")
 except Exception:
     items = []
-if not items:
-    sel = 0
-elif init_sel == "auto":
-    sel = next((i for i, it in enumerate(items) if it.get("active")), 0)
+n = len(items)
+if n == 0:
+    sel, off = 0, 0
+    vis = []
+    counter = ""
 else:
-    sel = max(0, min(int(init_sel), len(items) - 1))
-out = []
-for i, it in enumerate(items):
-    d = dict(it)
-    d["selected"] = (i == sel)
-    out.append(d)
+    if init_sel == "auto":
+        sel = next((i for i, it in enumerate(items) if it.get("active")), 0)
+    else:
+        sel = max(0, min(int(init_sel), n - 1))
+    off = max(0, min(n - vsize, sel - vsize // 2))
+    out = []
+    for i, it in enumerate(items):
+        d = dict(it)
+        d["selected"] = (i == sel)
+        out.append(d)
+    items = out
+    vis = items[off : off + vsize]
+    counter = f"{sel + 1} / {n} · {items[sel].get('name', '')}"
 with open(cache_file, "w", encoding="utf-8") as f:
-    json.dump(out, f)
+    json.dump(items, f)
 with open(sel_file, "w", encoding="utf-8") as f:
     f.write(str(sel))
-print(f"{sel}\t{json.dumps(out)}")
+with open(off_file, "w", encoding="utf-8") as f:
+    f.write(str(off))
+print(f"{sel}\t{counter}\t{json.dumps(vis)}")
 PY
 }
 
@@ -53,7 +66,7 @@ move_pm_sel() {
   if [[ "$tab" == "session" ]]; then
     sel=$(( (sel + delta + 4) % 4 ))
     echo "$sel" > "$PM_SEL_FILE"
-    eww_cmd update pm_sel="$sel"
+    eww_cmd update pm_sel="$sel" pm_counter=""
     return
   fi
 
@@ -63,33 +76,50 @@ move_pm_sel() {
     var="pm_wallpapers"
   fi
   [[ -r "$cache" ]] || return
-  local line new_sel new_json
-  line=$(python3 - "$cache" "$PM_SEL_FILE" "$delta" <<'PY'
+  local line new_sel new_cnt new_json rest
+  line=$(python3 - "$cache" "$PM_SEL_FILE" "$PM_OFF_FILE" "$PM_VIEW_SIZE" "$delta" <<'PY'
 import json, sys
-cache, sel_file, delta = sys.argv[1], sys.argv[2], int(sys.argv[3])
+cache, sel_file, off_file, vsize_s, delta_s = sys.argv[1:6]
+vsize, delta = int(vsize_s), int(delta_s)
 items = json.load(open(cache, encoding="utf-8"))
-if not items:
+n = len(items)
+if n == 0:
     sys.exit(1)
 try:
     cur = int(open(sel_file, encoding="utf-8").read().strip())
 except Exception:
     cur = 0
-sel = (cur + delta) % len(items)
+try:
+    off = int(open(off_file, encoding="utf-8").read().strip())
+except Exception:
+    off = 0
+sel = (cur + delta) % n
+if sel < off:
+    off = sel
+elif sel >= off + vsize:
+    off = sel - vsize + 1
+off = max(0, min(max(0, n - vsize), off))
 out = []
 for i, it in enumerate(items):
     d = dict(it)
     d["selected"] = (i == sel)
     out.append(d)
+vis = out[off : off + vsize]
+counter = f"{sel + 1} / {n} · {out[sel].get('name', '')}"
 with open(cache, "w", encoding="utf-8") as f:
     json.dump(out, f)
 with open(sel_file, "w", encoding="utf-8") as f:
     f.write(str(sel))
-print(f"{sel}\t{json.dumps(out)}")
+with open(off_file, "w", encoding="utf-8") as f:
+    f.write(str(off))
+print(f"{sel}\t{counter}\t{json.dumps(vis)}")
 PY
   ) || return
   new_sel="${line%%$'\t'*}"
-  new_json="${line#*$'\t'}"
-  eww_cmd update pm_sel="$new_sel" "$var=$new_json"
+  rest="${line#*$'\t'}"
+  new_cnt="${rest%%$'\t'*}"
+  new_json="${rest#*$'\t'}"
+  eww_cmd update pm_sel="$new_sel" pm_counter="$new_cnt" "$var=$new_json"
 }
 
 list_themes() {
@@ -233,19 +263,23 @@ case "$cmd" in
     echo "$tab" > "$PM_TAB_FILE"
     if [[ "$tab" == "session" ]]; then
       echo 0 > "$PM_SEL_FILE"
-      eww_cmd update pm_tab="session" pm_sel=0
+      eww_cmd update pm_tab="session" pm_sel=0 pm_counter=""
     elif [[ "$tab" == "themes" ]]; then
       eww_cmd update pm_tab="themes"
       res="$(list_themes 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
       line=$(annotate_and_save "$PM_THEMES_CACHE" "$res" auto)
-      eww_cmd update pm_sel="${line%%$'\t'*}" pm_themes="${line#*$'\t'}"
+      sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
+      cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
+      eww_cmd update pm_sel="$sel_part" pm_counter="$cnt_part" pm_themes="$vis_part"
     elif [[ "$tab" == "wallpapers" ]]; then
       eww_cmd update pm_tab="wallpapers"
       res="$(list_wallpapers 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
       line=$(annotate_and_save "$PM_WPS_CACHE" "$res" auto)
-      eww_cmd update pm_sel="${line%%$'\t'*}" pm_wallpapers="${line#*$'\t'}"
+      sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
+      cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
+      eww_cmd update pm_sel="$sel_part" pm_counter="$cnt_part" pm_wallpapers="$vis_part"
     fi
     ;;
   cycle-tab|cycle-tab-prev)

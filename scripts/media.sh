@@ -196,9 +196,9 @@ def query_state():
             rest_txt = html.escape(raw_short[split_idx:])
             markup = ""
             if played_txt:
-                markup += f'<span foreground="{accent}" weight="semibold">{played_txt}</span>'
+                markup += f'<span foreground="{accent}" weight="bold">{played_txt}</span>'
             if rest_txt:
-                markup += f'<span foreground="#f7f7fa" weight="medium">{rest_txt}</span>'
+                markup += f'<span foreground="#8e8e98" weight="medium">{rest_txt}</span>'
         else:
             dim = "#f7f7fa" if playing else "#c7c7cc"
             markup = f'<span foreground="{dim}" weight="medium">{html.escape(raw_short)}</span>'

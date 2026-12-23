@@ -24,9 +24,12 @@ emit_win() {
   aw=$(hyprctl activewindow -j 2>/dev/null || echo '{}')
   title=$(jq -r '.title // ""' <<< "$aw" 2>/dev/null || echo "")
   cls=$(jq -r '.class // ""' <<< "$aw" 2>/dev/null || echo "")
-  # Prefer concise class/title; trim long browser suffixes
+  # Prefer concise title/class truncated cleanly so GTK never collapses it to "..."
   if [[ -z "$title" ]]; then
     title="$cls"
+  fi
+  if (( ${#title} > 18 )); then
+    title="${title:0:17}…"
   fi
   jq -cn --arg title "$title" --arg cls "$cls" --arg submap "$submap" \
     '{title: $title, class: $cls, submap: $submap, has_title: ($title != "")}'

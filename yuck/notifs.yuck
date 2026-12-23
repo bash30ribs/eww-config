@@ -37,10 +37,13 @@
                   (label :class "notif-item-icon" :valign "start" :text {n.icon})
                   (box :orientation "v" :space-evenly false :spacing 2 :hexpand true :valign "center"
                     (centerbox :orientation "h"
-                      (label :class "notif-item-title" :halign "start" :limit-width 28 :text {n.summary})
+                      (label :class "notif-item-title" :halign "start" :limit-width 24 :text {n.summary})
                       (box)
-                      (label :class "meta-text" :halign "end" :text {n.ago}))
-                    (label :class "notif-item-body" :halign "start" :visible {n.body != ""} :limit-width 42 :text {n.body})))))))))))
+                      (box :orientation "h" :space-evenly false :spacing 6 :halign "end" :valign "center"
+                        (label :class "meta-text" :text {n.ago})
+                        (button :class "clip-act" :tooltip "Dismiss"
+                          :onclick "~/.config/eww/scripts/notify.sh remove '${n.hid}'" "󰅖")))
+                    (label :class "notif-item-body" :halign "start" :visible {n.body != ""} :limit-width 40 :text {n.body})))))))))))
 
 (defwindow popup_notifs
   :monitor 0

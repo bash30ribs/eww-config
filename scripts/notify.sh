@@ -17,6 +17,16 @@ case "$cmd" in
       --object-path /org/freedesktop/Notifications \
       --method org.freedesktop.Notifications.ClearHistory >/dev/null 2>&1 || true
     ;;
+  remove)
+    hid="${2:-}"
+    if [[ -n "$hid" ]]; then
+      gdbus call --session \
+        --dest org.freedesktop.Notifications \
+        --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.DismissHistory \
+        "$hid" >/dev/null 2>&1 || true
+    fi
+    ;;
   refresh)
     gdbus call --session \
       --dest org.freedesktop.Notifications \

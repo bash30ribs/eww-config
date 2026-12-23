@@ -37,13 +37,13 @@
           (box)
           (label :class "val-text" :halign "end" :text {battery.eta}))
         (centerbox :orientation "h"
-          (label :class "meta-text" :halign "start" :text "Health")
+          (label :class "meta-text" :halign "start" :show-truncated false :text "Health")
           (box)
-          (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles_label}"))))))
+          (label :class "val-text" :halign "end" :show-truncated false :text "${battery.health}% · ${battery.cycles_label}"))))))
 
 (defwindow popup_battery
   :monitor 0
-  :geometry (geometry :x "0px" :y "8px" :width "264px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "276px" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"

@@ -21,9 +21,11 @@
               :timeout "2s"
               :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
           (box)
-          (button :class "pm-close-btn" :halign "end"
-            :timeout "2s"
-            :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
+          (box :orientation "h" :space-evenly false :spacing 10 :halign "end" :valign "center"
+            (label :class "meta-text" :visible {pm_tab != "session" && pm_counter != ""} :text {pm_counter})
+            (button :class "pm-close-btn"
+              :timeout "2s"
+              :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))))
 
     ;; Fold 2: Session / Themes / Wallpapers Content
     (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "180ms"
@@ -47,9 +49,10 @@
               (label :class "pm-tile-icon" :text "󰐥")
               (label :class "pm-tile-label" :text "Power Off"))))
 
-        ;; Themes View
-        (scroll :visible {pm_tab == "themes"} :hscroll true :vscroll false :class "pm-scroll"
-          (box :orientation "h" :space-evenly false :spacing 12
+        ;; Themes View (5-card sliding viewport; arrow keys or scroll glide through all themes)
+        (eventbox :visible {pm_tab == "themes"}
+          :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
+          (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
             (for t in pm_themes
               (button :class {t.selected ? "pm-media-card selected" : (t.active ? "pm-media-card active" : "pm-media-card")}
                 :timeout "2s"
@@ -59,9 +62,10 @@
                   (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
                   (label :class "pm-media-name" :text {t.name}))))))
 
-        ;; Wallpapers View
-        (scroll :visible {pm_tab == "wallpapers"} :hscroll true :vscroll false :class "pm-scroll"
-          (box :orientation "h" :space-evenly false :spacing 12
+        ;; Wallpapers View (5-card sliding viewport; arrow keys or scroll glide through all 30 wallpapers)
+        (eventbox :visible {pm_tab == "wallpapers"}
+          :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
+          (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
             (for w in pm_wallpapers
               (button :class {w.selected ? "pm-media-card selected" : (w.active ? "pm-media-card active" : "pm-media-card")}
                 :timeout "2s"

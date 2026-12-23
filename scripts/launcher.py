@@ -30,6 +30,7 @@ QUERY_FILE = os.path.join(STATE_DIR, "eww-launcher-query")
 SEL_FILE = os.path.join(STATE_DIR, "eww-launcher-sel")
 ITEMS_CACHE = os.path.join(STATE_DIR, "eww-launcher-items.json")
 MODE_ORDER = ["apps", "windows", "calc", "cmd"]
+VIEW_SIZE = 6
 
 APP_DIRS = [
     os.path.expanduser("~/.local/share/applications"),
@@ -423,25 +424,38 @@ def build_results(mode, query):
     return eff_mode, [r for _, r in results[:12]]
 
 
-def annotate_selection(items, sel):
+def annotate_selection(items, sel, offset=0):
     if not items:
-        return 0, []
-    sel = max(0, min(int(sel), len(items) - 1))
+        return 0, 0, []
+    n = len(items)
+    sel = max(0, min(int(sel), n - 1))
+    offset = max(0, min(int(offset), max(0, n - VIEW_SIZE)))
+    if sel < offset:
+        offset = sel
+    elif sel >= offset + VIEW_SIZE:
+        offset = sel - VIEW_SIZE + 1
     out = []
     for i, it in enumerate(items):
         d = dict(it)
         d["idx"] = i
         d["selected"] = (i == sel)
         out.append(d)
-    return sel, out
+    return sel, offset, out
 
 
-def save_items_cache(mode, eff_mode, query, sel, items):
+def save_items_cache(mode, eff_mode, query, sel, offset, items):
     try:
         with open(SEL_FILE, "w", encoding="utf-8") as f:
             f.write(str(sel))
         with open(ITEMS_CACHE, "w", encoding="utf-8") as f:
-            json.dump({"mode": mode, "eff_mode": eff_mode, "query": query, "sel": sel, "items": items}, f)
+            json.dump({
+                "mode": mode,
+                "eff_mode": eff_mode,
+                "query": query,
+                "sel": sel,
+                "offset": offset,
+                "items": items,
+            }, f)
     except Exception:
         pass
 
@@ -452,9 +466,17 @@ def push(mode=None, query=None, update_query=False, sel=0):
     if query is None:
         query = read_file_str(QUERY_FILE, "")
     eff_mode, raw_items = build_results(mode, query)
-    sel, items = annotate_selection(raw_items, sel)
-    save_items_cache(mode, eff_mode, query, sel, items)
-    payload = json.dumps({"mode": eff_mode, "count": len(items), "sel": sel, "items": items})
+    sel, offset, all_items = annotate_selection(raw_items, sel, 0)
+    save_items_cache(mode, eff_mode, query, sel, offset, all_items)
+    vis_items = all_items[offset : offset + VIEW_SIZE]
+    pos_label = f"{sel + 1}/{len(all_items)}" if len(all_items) > VIEW_SIZE else ""
+    payload = json.dumps({
+        "mode": eff_mode,
+        "count": len(all_items),
+        "sel": sel,
+        "pos_label": pos_label,
+        "items": vis_items,
+    })
     eww_cfg = os.path.expanduser("~/.config/eww")
     args = ["eww", "--config", eww_cfg, "--no-daemonize", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
     if update_query:
@@ -475,13 +497,22 @@ def move_sel(delta):
         if not items:
             return
         cur = int(cached.get("sel", 0))
+        offset = int(cached.get("offset", 0))
         sel = (cur + delta) % len(items)
         mode = cached.get("mode", "apps")
         eff_mode = cached.get("eff_mode", mode)
         query = cached.get("query", "")
-        sel, new_items = annotate_selection(items, sel)
-        save_items_cache(mode, eff_mode, query, sel, new_items)
-        payload = json.dumps({"mode": eff_mode, "count": len(new_items), "sel": sel, "items": new_items})
+        sel, offset, new_items = annotate_selection(items, sel, offset)
+        save_items_cache(mode, eff_mode, query, sel, offset, new_items)
+        vis_items = new_items[offset : offset + VIEW_SIZE]
+        pos_label = f"{sel + 1}/{len(new_items)}" if len(new_items) > VIEW_SIZE else ""
+        payload = json.dumps({
+            "mode": eff_mode,
+            "count": len(new_items),
+            "sel": sel,
+            "pos_label": pos_label,
+            "items": vis_items,
+        })
         eww_cfg = os.path.expanduser("~/.config/eww")
         subprocess.run(
             ["eww", "--config", eww_cfg, "--no-daemonize", "update", f"launcher_data={payload}"],

@@ -67,6 +67,12 @@ get_state() {
     health=$(( full * 100 / design ))
   fi
 
+  if [[ "$cycles_label" == "N/A" && "$health" -gt 0 && "$health" -lt 100 ]]; then
+    # Firmware hides cycle_count (0 / N/A); estimate from wear (~25.3 cycles per 1% loss)
+    cycles=$(awk -v h="$health" 'BEGIN { printf "%d", ((100 - h) * 25.3) + 0.5 }')
+    cycles_label="~${cycles} (est.)"
+  fi
+
   if [[ "$curr" -gt 0 && "$volt" -gt 0 ]]; then
     rate=$(awk -v c="$curr" -v v="$volt" 'BEGIN { printf "%.1f W", (c * v) / 1e12 }')
     if [[ "$status" == "Charging" && "$full" -gt "$now" ]]; then
