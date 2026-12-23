@@ -4,6 +4,7 @@ set -euo pipefail
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 HOVER_TOKEN="$STATE_DIR/eww-hover-token"
 POPUP_TOKEN="$STATE_DIR/eww-popup-token"
+FOLD_TOKEN="$STATE_DIR/eww-fold-token"
 BAR_HOVERED="$STATE_DIR/eww-bar-hovered"
 POPUP_HOVERED="$STATE_DIR/eww-popup-hovered"
 POPUP_LOCK="$STATE_DIR/eww-popup.lock"
@@ -62,13 +63,29 @@ close_from_snapshot() {
   fi
 }
 
+run_fold_cascade() {
+  local tok="$$:$(date +%s%N)"
+  echo "$tok" > "$FOLD_TOKEN"
+  (
+    exec 8>&-
+    for step in 2 3 4; do
+      sleep 0.025
+      if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
+        exit 0
+      fi
+      eww update popup_fold="$step" >/dev/null 2>&1 || exit 0
+    done
+  ) </dev/null >/dev/null 2>&1 &
+}
+
 close_all_now() {
   local active="${1:-}"
   local was_revealed=0
   [[ -z "$active" ]] && active=$(eww active-windows 2>/dev/null || true)
+  rm -f "$FOLD_TOKEN"
   leave_launcher_submap
   clear_open_flags
-  # Retract revealed bar/powermenu popups smoothly back into their origin button
+  # Roll options back in and retract the carpet smoothly into its origin button
   for p in popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_snip popup_notifs powermenu; do
     if grep -q "^${p}:" <<< "$active"; then
       was_revealed=1
@@ -76,14 +93,14 @@ close_all_now() {
     fi
   done
   if (( was_revealed == 1 )); then
-    eww update popup_revealed="" >/dev/null 2>&1 || true
-    sleep 0.16
+    eww update popup_fold=0 popup_revealed="" >/dev/null 2>&1 || true
+    sleep 0.19
   fi
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
-    eww update active_popup="" popup_revealed="" bar_expanded=false >/dev/null 2>&1 || true
+    eww update active_popup="" popup_revealed="" popup_fold=0 bar_expanded=false >/dev/null 2>&1 || true
   else
-    eww update active_popup="" popup_revealed="" >/dev/null 2>&1 || true
+    eww update active_popup="" popup_revealed="" popup_fold=0 >/dev/null 2>&1 || true
   fi
 }
 
@@ -197,14 +214,14 @@ refresh_popup() {
 open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
   local pos
-  rm -f "$POPUP_HOVERED"
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN"
   if [[ "$name" != "launcher" ]]; then
     leave_launcher_submap
   fi
   close_from_snapshot "$active" "$target" 0 1
   set_open_flag "$name"
   pos=$(calc_popup_pos "$name")
-  eww update bar_expanded=true active_popup="$name" popup_revealed="" "${extra_vars[@]}" >/dev/null 2>&1 || true
+  eww update bar_expanded=true active_popup="$name" popup_revealed="" popup_fold=0 "${extra_vars[@]}" >/dev/null 2>&1 || true
   if ! grep -q "^popup_backdrop:" <<< "$active"; then
     eww open popup_backdrop >/dev/null 2>&1 || true
   fi
@@ -212,8 +229,9 @@ open_target_fast() {
   if [[ "$name" == "launcher" ]]; then
     enter_launcher_submap
   else
-    # Trigger smooth top-edge revealer unfold right out of the clicked button
-    eww update popup_revealed="$name" >/dev/null 2>&1 || true
+    # Unroll outer carpet immediately with fold 1, then cascade folds 2 -> 3 -> 4
+    eww update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || true
+    run_fold_cascade
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
   # Launcher & Snipping HUD stay open until acted on, Esc, or backdrop clicked
@@ -404,13 +422,14 @@ case "$cmd" in
       rm -f "$POPUP_HOVERED"
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
-      eww update active_popup="" popup_revealed="" >/dev/null 2>&1 || true
+      eww update active_popup="" popup_revealed="" popup_fold=0 >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab"
       if ! grep -q "^popup_backdrop:" <<< "$active"; then
         eww open popup_backdrop >/dev/null 2>&1 || true
       fi
       eww open powermenu >/dev/null 2>&1 || true
-      eww update popup_revealed="powermenu" >/dev/null 2>&1 || true
+      eww update popup_revealed="powermenu" popup_fold=1 >/dev/null 2>&1 || true
+      run_fold_cascade
       schedule_popup_close
     fi
     ;;

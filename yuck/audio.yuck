@@ -5,44 +5,50 @@
 (defwidget audio_popup []
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 12
-    (centerbox :orientation "h"
-      (box :orientation "v" :space-evenly false :halign "start"
-        (label :class "card-title" :halign "start" :text "Audio")
-        (label :class "card-sub" :halign "start" :text {audio.muted ? "Muted" : "Output"}))
-      (box)
-      (label :class "big-pct" :halign "end" :valign "center" :text "${audio.vol}%"))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :orientation "v" :space-evenly false :halign "start"
+            (label :class "card-title" :halign "start" :text "Audio")
+            (label :class "card-sub" :halign "start" :text {audio.muted ? "Muted" : "Output"}))
+          (box)
+          (label :class "big-pct" :halign "end" :valign "center" :text "${audio.vol}%"))))
 
-    ;; Volume Slider + Mute Toggle
-    (box :orientation "h" :space-evenly false :spacing 10
-      (button :class {audio.muted ? "icon-toggle active" : "icon-toggle"}
-        :onclick "~/.config/eww/scripts/audio.sh mute"
-        (label :text {audio.icon}))
-      (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.vol}
-        :onchange "~/.config/eww/scripts/audio.sh set {}"))
+    ;; Fold 2: Volume Slider + Mute Toggle
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+      (box :class "fold-band" :orientation "h" :space-evenly false :spacing 10 :style "padding-top: 12px;"
+        (button :class {audio.muted ? "icon-toggle active" : "icon-toggle"}
+          :onclick "~/.config/eww/scripts/audio.sh mute"
+          (label :text {audio.icon}))
+        (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.vol}
+          :onchange "~/.config/eww/scripts/audio.sh set {}")))
 
-    ;; Mic Input Row (mute toggle + real volume slider)
-    (box :orientation "v" :space-evenly false :spacing 6
-      (centerbox :orientation "h"
-        (label :class "meta-text" :halign "start" :text "Microphone")
-        (box)
-        (button :class {audio.mic_muted ? "pill-btn" : "pill-btn active"}
-          :onclick "~/.config/eww/scripts/audio.sh mic-mute"
-          (label :text {audio.mic_muted ? "󰍭  Muted" : "󰍬  ${audio.mic_vol}%"})))
-      (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.mic_vol}
-        :onchange "~/.config/eww/scripts/audio.sh set-mic {}"))
+    ;; Fold 3: Mic Input Row
+    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "160ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text "Microphone")
+          (box)
+          (button :class {audio.mic_muted ? "pill-btn" : "pill-btn active"}
+            :onclick "~/.config/eww/scripts/audio.sh mic-mute"
+            (label :text {audio.mic_muted ? "󰍭  Muted" : "󰍬  ${audio.mic_vol}%"})))
+        (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.mic_vol}
+          :onchange "~/.config/eww/scripts/audio.sh set-mic {}")))
 
-    (box :class "divider")
-
-    ;; Output Sinks
-    (box :orientation "v" :space-evenly false :spacing 4
-      (label :class "section-label" :halign "start" :text "OUTPUT")
-      (for s in {audio.sinks}
-        (button :class {s.active ? "list-row active" : "list-row"}
-          :onclick "~/.config/eww/scripts/audio.sh sink ${s.id}"
-          (box :orientation "h" :space-evenly false :spacing 8
-            (label :class "row-dot" :text {s.active ? "●" : "○"})
-            (label :limit-width 30 :halign "start" :text {s.name})))))))
+    ;; Fold 4: Output Sinks
+    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "170ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
+        (box :class "divider")
+        (box :orientation "v" :space-evenly false :spacing 4 :style "padding-top: 4px;"
+          (label :class "section-label" :halign "start" :text "OUTPUT")
+          (for s in {audio.sinks}
+            (button :class {s.active ? "list-row active" : "list-row"}
+              :onclick "~/.config/eww/scripts/audio.sh sink ${s.id}"
+              (box :orientation "h" :space-evenly false :spacing 8
+                (label :class "row-dot" :text {s.active ? "●" : "○"})
+                (label :limit-width 30 :halign "start" :text {s.name})))))))))
 
 (defwindow popup_audio
   :monitor 0
@@ -53,5 +59,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "audio"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "audio"} :transition "slidedown" :duration "240ms"
       (audio_popup))))

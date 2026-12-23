@@ -8,9 +8,14 @@
   background-color: $bg-popup;
   color: $fg-primary;
   border: 1px solid $hairline;
+  border-top-color: rgba(255, 255, 255, 0.24);
   border-radius: 14px;
   padding: 14px;
-  margin-top: 8px;
+  margin-top: 6px;
+}
+
+.fold-band {
+  background-color: transparent;
 }
 
 .card-title {

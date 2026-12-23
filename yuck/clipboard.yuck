@@ -9,7 +9,8 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 10
     ;; Header: 3-Stage Tabs + Expanding Search + Safer Clear + Quick Actions
-    (centerbox :orientation "h"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (centerbox :orientation "h"
       (box :class "seg-track" :orientation "h" :space-evenly false :spacing 2 :halign "start"
         (button :class {clip_tab == "image" ? "seg-btn active" : "seg-btn"}
           :onclick "~/.config/eww/scripts/clipboard.sh tab image"
@@ -45,8 +46,11 @@
             (box :class "clear-drain-track" :visible clip_clear_armed
               (box :class "clear-drain-fill"))))
         (button :class "nav-btn" :tooltip "Close"
-          :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))
+          :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
+    ;; Fold 2: Content Shelf
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "180ms"
+      (box :orientation "v" :space-evenly false :spacing 0
     ;; Stage 1: Screenshots (Horizontal thumbnail shelf)
     (box :visible {clip_tab == "image"} :orientation "v" :space-evenly false
       (label :class "clip-empty" :visible {clip_data.image_count == 0} :halign "center"
@@ -128,7 +132,7 @@
               (button :class {fl.pinned ? "clip-act active" : "clip-act"} :tooltip "Pin"
                 :onclick "~/.config/eww/scripts/clipboard.sh pin '${fl.id}'" "󰐃")
               (button :class "clip-act" :tooltip "Delete"
-                :onclick "~/.config/eww/scripts/clipboard.sh delete '${fl.id}'" "󰅖"))))))))
+                :onclick "~/.config/eww/scripts/clipboard.sh delete '${fl.id}'" "󰅖"))))))))))
 
 (defwindow popup_clipboard
   :monitor 0
@@ -140,5 +144,5 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
-    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration "260ms"
       (clipboard_popup))))

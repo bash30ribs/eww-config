@@ -5,33 +5,38 @@
 (defwidget brightness_popup []
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 12
-    (centerbox :orientation "h"
-      (box :orientation "v" :space-evenly false :halign "start"
-        (label :class "card-title" :halign "start" :text "Display")
-        (label :class "card-sub" :halign "start" :text "${brightness.name} · ${brightness.mode}"))
-      (box)
-      (label :class "big-pct" :halign "end" :valign "center" :text "${brightness.pct}%"))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :orientation "v" :space-evenly false :halign "start"
+            (label :class "card-title" :halign "start" :text "Display")
+            (label :class "card-sub" :halign "start" :text "${brightness.name} · ${brightness.mode}"))
+          (box)
+          (label :class "big-pct" :halign "end" :valign "center" :text "${brightness.pct}%"))))
 
-    ;; Brightness Slider
-    (box :orientation "h" :space-evenly false :spacing 10
-      (label :class "popup-icon" :text "󰃠")
-      (scale :class "mono-scale" :hexpand true :min 1 :max 101 :value {brightness.pct}
-        :onchange "~/.config/eww/scripts/brightness.sh set {}"))
+    ;; Fold 2: Brightness Slider
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+      (box :class "fold-band" :orientation "h" :space-evenly false :spacing 10 :style "padding-top: 12px;"
+        (label :class "popup-icon" :text "󰃠")
+        (scale :class "mono-scale" :hexpand true :min 1 :max 101 :value {brightness.pct}
+          :onchange "~/.config/eww/scripts/brightness.sh set {}")))
 
-    (box :class "divider" :visible {brightness.has_high_hz})
-
-    ;; Refresh Rate Segmented Selector
-    (centerbox :orientation "h" :visible {brightness.has_high_hz}
-      (label :class "meta-text" :halign "start" :text "Refresh Rate")
-      (box)
-      (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :halign "end"
-        (button :class {brightness.hz <= brightness.min_hz + 2 ? "seg-btn active" : "seg-btn"}
-          :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.min_hz}"
-          "${brightness.min_hz} Hz")
-        (button :class {brightness.hz >= brightness.max_hz - 2 ? "seg-btn active" : "seg-btn"}
-          :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.max_hz}"
-          "${brightness.max_hz} Hz")))))
+    ;; Fold 3: Refresh Rate Segmented Selector
+    (revealer :reveal {popup_fold >= 3 && brightness.has_high_hz} :transition "slidedown" :duration "160ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 12px;"
+        (box :class "divider")
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text "Refresh Rate")
+          (box)
+          (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :halign "end"
+            (button :class {brightness.hz <= brightness.min_hz + 2 ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.min_hz}"
+              "${brightness.min_hz} Hz")
+            (button :class {brightness.hz >= brightness.max_hz - 2 ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.max_hz}"
+              "${brightness.max_hz} Hz")))))))
 
 (defwindow popup_brightness
   :monitor 0
@@ -42,5 +47,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "brightness"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "brightness"} :transition "slidedown" :duration "240ms"
       (brightness_popup))))

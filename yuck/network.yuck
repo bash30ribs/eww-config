@@ -5,61 +5,66 @@
 (defwidget network_popup []
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 10
-    (centerbox :orientation "h"
-      (box :orientation "v" :space-evenly false :halign "start"
-        (label :class "card-title" :halign "start" :text "Wi-Fi")
-        (label :class "card-sub" :halign "start" :text {network.connected ? "${network.ssid} · ${network.ip}" : (network.enabled ? "Not connected" : "Off")}))
-      (box)
-      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
-        (button :class {net_scanning ? "scan-progress-pill" : "nav-btn"} :visible {network.enabled}
-          :active {!net_scanning}
-          :onclick "~/.config/eww/scripts/network.sh scan &"
-          (box :orientation "v" :space-evenly false :valign "center"
-            (label :visible {!net_scanning} :text "󰑐")
-            (label :class "scan-label" :visible net_scanning :text "Scanning")
-            (box :class "scan-track" :visible net_scanning
-              (box :class "scan-fill"))))
-        (button :class {network.enabled ? "pill-btn active" : "pill-btn"}
-          :onclick "~/.config/eww/scripts/network.sh toggle &"
-          (label :text {network.enabled ? "On" : "Off"}))))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header + Scan + Toggle
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :orientation "v" :space-evenly false :halign "start"
+            (label :class "card-title" :halign "start" :text "Wi-Fi")
+            (label :class "card-sub" :halign "start" :text {network.connected ? "${network.ssid} · ${network.ip}" : (network.enabled ? "Not connected" : "Off")}))
+          (box)
+          (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
+            (button :class {net_scanning ? "scan-progress-pill" : "nav-btn"} :visible {network.enabled}
+              :active {!net_scanning}
+              :onclick "~/.config/eww/scripts/network.sh scan &"
+              (box :orientation "v" :space-evenly false :valign "center"
+                (label :visible {!net_scanning} :text "󰑐")
+                (label :class "scan-label" :visible net_scanning :text "Scanning")
+                (box :class "scan-track" :visible net_scanning
+                  (box :class "scan-fill"))))
+            (button :class {network.enabled ? "pill-btn active" : "pill-btn"}
+              :onclick "~/.config/eww/scripts/network.sh toggle &"
+              (label :text {network.enabled ? "On" : "Off"}))))))
 
-    ;; Optional password entry row when selecting a new network
-    (box :orientation "h" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
-      (input :class "mono-input" :hexpand true :password true
-        :value wifi_pass
-        :onchange "eww update wifi_pass='{}'"
-        :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww update wifi_selected='' wifi_pass=''")
-      (button :class "pill-btn active"
-        :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww update wifi_selected='' wifi_pass=''"
-        "Join"))
+    ;; Fold 2: Password + DNS Switcher
+    (revealer :reveal {popup_fold >= 2 && (wifi_selected != "" || network.enabled)} :transition "slidedown" :duration "150ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
+        (box :orientation "h" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
+          (input :class "mono-input" :hexpand true :password true
+            :value wifi_pass
+            :onchange "eww update wifi_pass='{}'"
+            :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww update wifi_selected='' wifi_pass=''")
+          (button :class "pill-btn active"
+            :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww update wifi_selected='' wifi_pass=''"
+            "Join"))
+        (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :visible {network.enabled}
+          (button :class {network.dns == "DHCP" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+            :onclick "~/.config/eww/scripts/network.sh dns DHCP &" "DHCP")
+          (button :class {network.dns == "Cloudflare" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+            :onclick "~/.config/eww/scripts/network.sh dns Cloudflare &" "Cloudflare")
+          (button :class {network.dns == "Google" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+            :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))))
 
-    ;; DNS Provider Segmented Switcher (backed by qdeck-dns)
-    (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :visible {network.enabled}
-      (button :class {network.dns == "DHCP" ? "seg-btn active" : "seg-btn"} :timeout "2s"
-        :onclick "~/.config/eww/scripts/network.sh dns DHCP &" "DHCP")
-      (button :class {network.dns == "Cloudflare" ? "seg-btn active" : "seg-btn"} :timeout "2s"
-        :onclick "~/.config/eww/scripts/network.sh dns Cloudflare &" "Cloudflare")
-      (button :class {network.dns == "Google" ? "seg-btn active" : "seg-btn"} :timeout "2s"
-        :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))
-
-    (box :class "divider" :visible {network.enabled})
-
-    (scroll :vscroll true :hscroll false :class "popup-scroll" :visible {network.enabled}
-      (box :orientation "v" :space-evenly false :spacing 4
-        (for net in {network.networks}
-          (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
-            (button :class "clip-row-main" :hexpand true
-              :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
-              (centerbox :orientation "h"
-                (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
-                  (label :class "row-dot" :text {net.active ? "●" : "○"})
-                  (label :limit-width 18 :text {net.ssid})
-                  (label :class "row-lock" :visible {net.secured} :text "󰌾"))
-                (box)
-                (label :class "meta-text" :halign "end" :text "${net.signal}%")))
-            (button :class "clip-act" :visible {net.active} :tooltip "Forget network"
-              :onclick "~/.config/eww/scripts/network.sh forget '${net.ssid}' &" "󰅖")))))))
+    ;; Fold 3: Divider + Networks Scroll List
+    (revealer :reveal {popup_fold >= 3 && network.enabled} :transition "slidedown" :duration "170ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
+        (box :class "divider")
+        (scroll :vscroll true :hscroll false :class "popup-scroll"
+          (box :orientation "v" :space-evenly false :spacing 4
+            (for net in {network.networks}
+              (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
+                (button :class "clip-row-main" :hexpand true
+                  :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
+                  (centerbox :orientation "h"
+                    (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
+                      (label :class "row-dot" :text {net.active ? "●" : "○"})
+                      (label :limit-width 18 :text {net.ssid})
+                      (label :class "row-lock" :visible {net.secured} :text "󰌾"))
+                    (box)
+                    (label :class "meta-text" :halign "end" :text "${net.signal}%")))
+                (button :class "clip-act" :visible {net.active} :tooltip "Forget network"
+                  :onclick "~/.config/eww/scripts/network.sh forget '${net.ssid}' &" "󰅖")))))))))
 
 (defwindow popup_network
   :monitor 0
@@ -70,5 +75,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration "260ms"
       (network_popup))))

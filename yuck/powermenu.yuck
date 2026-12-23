@@ -5,57 +5,62 @@
 (defwidget pm_widget []
   (box :class "pm-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 12
-    ;; Borderless Recessed Segmented Tabs
-    (centerbox :orientation "h"
-      (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
-        (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
-          :onclick "~/.config/eww/scripts/powermenu.sh tab session" "󰐥  Session")
-        (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
-          :onclick "~/.config/eww/scripts/powermenu.sh tab themes" "󰏘  Themes")
-        (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
-          :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
-      (box)
-      (button :class "nav-btn" :halign "end"
-        :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header Tabs Bar
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
+            (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/powermenu.sh tab session" "󰐥  Session")
+            (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/powermenu.sh tab themes" "󰏘  Themes")
+            (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
+          (box)
+          (button :class "nav-btn" :halign "end"
+            :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
-    ;; Session View
-    (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :spacing 16
-      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh lock"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰌾")
-          (label :class "pm-tile-label" :text "Lock")))
-      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh logout"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰍃")
-          (label :class "pm-tile-label" :text "Log Out")))
-      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh reboot"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰑓")
-          (label :class "pm-tile-label" :text "Restart")))
-      (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰐥")
-          (label :class "pm-tile-label" :text "Power Off"))))
+    ;; Fold 2: Session / Themes / Wallpapers Content
+    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "180ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
+        ;; Session View
+        (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :spacing 16
+          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh lock"
+            (box :orientation "v" :space-evenly false :spacing 4
+              (label :class "pm-tile-icon" :text "󰌾")
+              (label :class "pm-tile-label" :text "Lock")))
+          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh logout"
+            (box :orientation "v" :space-evenly false :spacing 4
+              (label :class "pm-tile-icon" :text "󰍃")
+              (label :class "pm-tile-label" :text "Log Out")))
+          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh reboot"
+            (box :orientation "v" :space-evenly false :spacing 4
+              (label :class "pm-tile-icon" :text "󰑓")
+              (label :class "pm-tile-label" :text "Restart")))
+          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
+            (box :orientation "v" :space-evenly false :spacing 4
+              (label :class "pm-tile-icon" :text "󰐥")
+              (label :class "pm-tile-label" :text "Power Off"))))
 
-    ;; Themes View
-    (scroll :visible {pm_tab == "themes"} :hscroll true :vscroll false :class "pm-scroll"
-      (box :orientation "h" :space-evenly false :spacing 12
-        (for t in pm_themes
-          (button :class {t.active ? "pm-media-card active" : "pm-media-card"}
-            :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
-            (box :orientation "v" :space-evenly false :spacing 6
-              (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
-              (label :class "pm-media-name" :text {t.name}))))))
+        ;; Themes View
+        (scroll :visible {pm_tab == "themes"} :hscroll true :vscroll false :class "pm-scroll"
+          (box :orientation "h" :space-evenly false :spacing 12
+            (for t in pm_themes
+              (button :class {t.active ? "pm-media-card active" : "pm-media-card"}
+                :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
+                (box :orientation "v" :space-evenly false :spacing 6
+                  (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
+                  (label :class "pm-media-name" :text {t.name}))))))
 
-    ;; Wallpapers View
-    (scroll :visible {pm_tab == "wallpapers"} :hscroll true :vscroll false :class "pm-scroll"
-      (box :orientation "h" :space-evenly false :spacing 12
-        (for w in pm_wallpapers
-          (button :class {w.active ? "pm-media-card active" : "pm-media-card"}
-            :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
-            (box :orientation "v" :space-evenly false :spacing 6
-              (box :class "pm-thumb" :style "background-image: url('${w.thumb}');"))))))))
+        ;; Wallpapers View
+        (scroll :visible {pm_tab == "wallpapers"} :hscroll true :vscroll false :class "pm-scroll"
+          (box :orientation "h" :space-evenly false :spacing 12
+            (for w in pm_wallpapers
+              (button :class {w.active ? "pm-media-card active" : "pm-media-card"}
+                :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
+                (box :orientation "v" :space-evenly false :spacing 6
+                  (box :class "pm-thumb" :style "background-image: url('${w.thumb}');"))))))))))
 
 (defwindow powermenu
   :monitor 0
@@ -66,5 +71,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "180ms"
+    (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "260ms"
       (pm_widget))))

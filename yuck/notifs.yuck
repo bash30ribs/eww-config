@@ -5,37 +5,42 @@
 (defwidget notifs_popup []
   (box :class "popup-card notifs-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 10
-    (centerbox :orientation "h"
-      (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
-        (label :class "card-title" :text "Notifications")
-        (label :class "meta-text" :visible {notif.count > 0} :text "(${notif.count})"))
-      (box)
-      (box :orientation "h" :space-evenly false :spacing 6 :halign "end" :valign "center"
-        (button :class {sysinfo.dnd ? "pill-btn active" : "pill-btn"}
-          :onclick "~/.config/eww/scripts/sysinfo.sh toggle-dnd"
-          {sysinfo.dnd ? "󰂛 DND" : "󰂚 On"})
-        (button :class "nav-btn" :tooltip "Clear history" :visible {notif.count > 0}
-          :onclick "~/.config/eww/scripts/notify.sh clear" "󰃢")
-        (button :class "nav-btn" :tooltip "Close"
-          :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
+            (label :class "card-title" :text "Notifications")
+            (label :class "meta-text" :visible {notif.count > 0} :text "(${notif.count})"))
+          (box)
+          (box :orientation "h" :space-evenly false :spacing 6 :halign "end" :valign "center"
+            (button :class {sysinfo.dnd ? "pill-btn active" : "pill-btn"}
+              :onclick "~/.config/eww/scripts/sysinfo.sh toggle-dnd"
+              {sysinfo.dnd ? "󰂛 DND" : "󰂚 On"})
+            (button :class "nav-btn" :tooltip "Clear history" :visible {notif.count > 0}
+              :onclick "~/.config/eww/scripts/notify.sh clear" "󰃢")
+            (button :class "nav-btn" :tooltip "Close"
+              :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))))
 
-    (box :class "divider")
-
-    (box :orientation "v" :space-evenly false
-      (label :class "clip-empty" :visible {notif.count == 0} :halign "center"
-        :text "No notifications")
-      (scroll :visible {notif.count > 0} :vscroll true :hscroll false :class "notifs-scroll"
-        (box :orientation "v" :space-evenly false :spacing 6
-          (for n in {notif.history}
-            (box :class {n.urgency == 2 ? "notif-item critical" : "notif-item"} :orientation "h" :space-evenly false :spacing 10 :valign "center"
-              (label :class "notif-item-icon" :valign "start" :text {n.icon})
-              (box :orientation "v" :space-evenly false :spacing 2 :hexpand true :valign "center"
-                (centerbox :orientation "h"
-                  (label :class "notif-item-title" :halign "start" :limit-width 28 :text {n.summary})
-                  (box)
-                  (label :class "meta-text" :halign "end" :text {n.ago}))
-                (label :class "notif-item-body" :halign "start" :visible {n.body != ""} :limit-width 42 :text {n.body})))))))))
+    ;; Fold 2: Notification History List
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "170ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
+        (box :class "divider")
+        (box :orientation "v" :space-evenly false
+          (label :class "clip-empty" :visible {notif.count == 0} :halign "center"
+            :text "No notifications")
+          (scroll :visible {notif.count > 0} :vscroll true :hscroll false :class "notifs-scroll"
+            (box :orientation "v" :space-evenly false :spacing 6
+              (for n in {notif.history}
+                (box :class {n.urgency == 2 ? "notif-item critical" : "notif-item"} :orientation "h" :space-evenly false :spacing 10 :valign "center"
+                  (label :class "notif-item-icon" :valign "start" :text {n.icon})
+                  (box :orientation "v" :space-evenly false :spacing 2 :hexpand true :valign "center"
+                    (centerbox :orientation "h"
+                      (label :class "notif-item-title" :halign "start" :limit-width 28 :text {n.summary})
+                      (box)
+                      (label :class "meta-text" :halign "end" :text {n.ago}))
+                    (label :class "notif-item-body" :halign "start" :visible {n.body != ""} :limit-width 42 :text {n.body})))))))))))
 
 (defwindow popup_notifs
   :monitor 0
@@ -46,5 +51,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "notifs"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "notifs"} :transition "slidedown" :duration "250ms"
       (notifs_popup))))

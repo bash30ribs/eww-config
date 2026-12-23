@@ -5,33 +5,41 @@
 (defwidget battery_popup []
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 12
-    (centerbox :orientation "h"
-      (box :orientation "v" :space-evenly false :halign "start"
-        (label :class "card-title" :halign "start" :text "Battery")
-        (label :class "card-sub" :halign "start" :text {battery.status}))
-      (box)
-      (label :class "big-pct" :halign "end" :valign "center" :text "${battery.pct}%"))
+       :orientation "v" :space-evenly false :spacing 0
+    ;; Fold 1: Header
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false
+        (centerbox :orientation "h"
+          (box :orientation "v" :space-evenly false :halign "start"
+            (label :class "card-title" :halign "start" :text "Battery")
+            (label :class "card-sub" :halign "start" :text {battery.status}))
+          (box)
+          (label :class "big-pct" :halign "end" :valign "center" :text "${battery.pct}%"))))
 
-    (progress :class "slim-progress bat-progress" :value {battery.pct})
+    ;; Fold 2: Charge Progress Bar
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
+        (progress :class "slim-progress bat-progress" :value {battery.pct})))
 
-    (box :orientation "v" :space-evenly false :spacing 6
-      (centerbox :orientation "h"
-        (label :class "meta-text" :halign "start" :text "Power source")
-        (box)
-        (label :class "val-text" :halign "end" :text {battery.source}))
-      (centerbox :orientation "h"
-        (label :class "meta-text" :halign "start" :text "Rate")
-        (box)
-        (label :class "val-text" :halign "end" :text {battery.rate}))
-      (centerbox :orientation "h"
-        (label :class "meta-text" :halign "start" :text {battery.charging ? "Time to full" : "Remaining"})
-        (box)
-        (label :class "val-text" :halign "end" :text {battery.eta}))
-      (centerbox :orientation "h"
-        (label :class "meta-text" :halign "start" :text "Health")
-        (box)
-        (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles_label}")))))
+    ;; Fold 3: Details Stack
+    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "165ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text "Power source")
+          (box)
+          (label :class "val-text" :halign "end" :text {battery.source}))
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text "Rate")
+          (box)
+          (label :class "val-text" :halign "end" :text {battery.rate}))
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text {battery.charging ? "Time to full" : "Remaining"})
+          (box)
+          (label :class "val-text" :halign "end" :text {battery.eta}))
+        (centerbox :orientation "h"
+          (label :class "meta-text" :halign "start" :text "Health")
+          (box)
+          (label :class "val-text" :halign "end" :text "${battery.health}% · ${battery.cycles_label}"))))))
 
 (defwindow popup_battery
   :monitor 0
@@ -42,5 +50,5 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "battery"} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_revealed == "battery"} :transition "slidedown" :duration "240ms"
       (battery_popup))))
