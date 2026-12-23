@@ -141,10 +141,14 @@ enter_launcher_submap() {
   hyprctl dispatch 'hl.dsp.submap("eww-launcher")' >/dev/null 2>&1 || true
 }
 
+enter_powermenu_submap() {
+  hyprctl dispatch 'hl.dsp.submap("eww-powermenu")' >/dev/null 2>&1 || true
+}
+
 leave_launcher_submap() {
   local sm
   sm=$(hyprctl submap 2>/dev/null || echo "")
-  if [[ "$sm" == "eww-launcher" ]]; then
+  if [[ "$sm" == "eww-launcher" || "$sm" == "eww-powermenu" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
   fi
 }
@@ -475,6 +479,7 @@ case "$cmd" in
         eww_cmd open popup_backdrop
       fi
       eww_cmd open powermenu
+      enter_powermenu_submap
       run_fold_cascade "powermenu"
       # Load theme/wallpaper thumbnails asynchronously so the lock is never held
       ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &

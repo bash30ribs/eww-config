@@ -15,7 +15,8 @@ if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open
-  if [[ "$(hyprctl submap 2>/dev/null || echo "")" == "eww-launcher" ]]; then
+  cur_sm=$(hyprctl submap 2>/dev/null || echo "")
+  if [[ "$cur_sm" == "eww-launcher" || "$cur_sm" == "eww-powermenu" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
   fi
   pkill -x eww 2>/dev/null || true

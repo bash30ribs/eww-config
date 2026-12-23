@@ -4,9 +4,92 @@ set -euo pipefail
 EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
 THEMES_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/themes"
 THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/eww/thumbs"
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
+PM_TAB_FILE="$STATE_DIR/eww-pm-tab"
+PM_SEL_FILE="$STATE_DIR/eww-pm-sel"
+PM_THEMES_CACHE="$STATE_DIR/eww-pm-themes.json"
+PM_WPS_CACHE="$STATE_DIR/eww-pm-wallpapers.json"
 
 eww_cmd() {
   timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
+annotate_and_save() {
+  local cache_file="$1" json_in="$2" initial_sel="${3:-auto}"
+  python3 - "$cache_file" "$PM_SEL_FILE" "$initial_sel" <<'PY' "$json_in"
+import json, sys
+cache_file, sel_file, init_sel, raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+try:
+    items = json.loads(raw or "[]")
+except Exception:
+    items = []
+if not items:
+    sel = 0
+elif init_sel == "auto":
+    sel = next((i for i, it in enumerate(items) if it.get("active")), 0)
+else:
+    sel = max(0, min(int(init_sel), len(items) - 1))
+out = []
+for i, it in enumerate(items):
+    d = dict(it)
+    d["selected"] = (i == sel)
+    out.append(d)
+with open(cache_file, "w", encoding="utf-8") as f:
+    json.dump(out, f)
+with open(sel_file, "w", encoding="utf-8") as f:
+    f.write(str(sel))
+print(f"{sel}\t{json.dumps(out)}")
+PY
+}
+
+move_pm_sel() {
+  local dir="$1"
+  local tab sel delta=1
+  tab=$([[ -r "$PM_TAB_FILE" ]] && tr -d '[:space:]' < "$PM_TAB_FILE" || echo "session")
+  sel=$([[ -r "$PM_SEL_FILE" ]] && tr -d '[:space:]' < "$PM_SEL_FILE" || echo "0")
+  [[ "$sel" =~ ^[0-9]+$ ]] || sel=0
+  [[ "$dir" == "left" ]] && delta=-1
+
+  if [[ "$tab" == "session" ]]; then
+    sel=$(( (sel + delta + 4) % 4 ))
+    echo "$sel" > "$PM_SEL_FILE"
+    eww_cmd update pm_sel="$sel"
+    return
+  fi
+
+  local cache="$PM_THEMES_CACHE" var="pm_themes"
+  if [[ "$tab" == "wallpapers" ]]; then
+    cache="$PM_WPS_CACHE"
+    var="pm_wallpapers"
+  fi
+  [[ -r "$cache" ]] || return
+  local line new_sel new_json
+  line=$(python3 - "$cache" "$PM_SEL_FILE" "$delta" <<'PY'
+import json, sys
+cache, sel_file, delta = sys.argv[1], sys.argv[2], int(sys.argv[3])
+items = json.load(open(cache, encoding="utf-8"))
+if not items:
+    sys.exit(1)
+try:
+    cur = int(open(sel_file, encoding="utf-8").read().strip())
+except Exception:
+    cur = 0
+sel = (cur + delta) % len(items)
+out = []
+for i, it in enumerate(items):
+    d = dict(it)
+    d["selected"] = (i == sel)
+    out.append(d)
+with open(cache, "w", encoding="utf-8") as f:
+    json.dump(out, f)
+with open(sel_file, "w", encoding="utf-8") as f:
+    f.write(str(sel))
+print(f"{sel}\t{json.dumps(out)}")
+PY
+  ) || return
+  new_sel="${line%%$'\t'*}"
+  new_json="${line#*$'\t'}"
+  eww_cmd update pm_sel="$new_sel" "$var=$new_json"
 }
 
 list_themes() {
@@ -146,15 +229,60 @@ case "$cmd" in
   wallpapers) list_wallpapers ;;
   tab)
     tab="${2:-session}"
-    eww_cmd update pm_tab="$tab"
-    if [[ "$tab" == "themes" ]]; then
+    case "$tab" in session|themes|wallpapers) ;; *) tab="session" ;; esac
+    echo "$tab" > "$PM_TAB_FILE"
+    if [[ "$tab" == "session" ]]; then
+      echo 0 > "$PM_SEL_FILE"
+      eww_cmd update pm_tab="session" pm_sel=0
+    elif [[ "$tab" == "themes" ]]; then
+      eww_cmd update pm_tab="themes"
       res="$(list_themes 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
-      eww_cmd update pm_themes="$res"
+      line=$(annotate_and_save "$PM_THEMES_CACHE" "$res" auto)
+      eww_cmd update pm_sel="${line%%$'\t'*}" pm_themes="${line#*$'\t'}"
     elif [[ "$tab" == "wallpapers" ]]; then
+      eww_cmd update pm_tab="wallpapers"
       res="$(list_wallpapers 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
-      eww_cmd update pm_wallpapers="$res"
+      line=$(annotate_and_save "$PM_WPS_CACHE" "$res" auto)
+      eww_cmd update pm_sel="${line%%$'\t'*}" pm_wallpapers="${line#*$'\t'}"
+    fi
+    ;;
+  cycle-tab|cycle-tab-prev)
+    cur=$([[ -r "$PM_TAB_FILE" ]] && tr -d '[:space:]' < "$PM_TAB_FILE" || echo "session")
+    order=(session themes wallpapers)
+    idx=0
+    for i in 0 1 2; do
+      [[ "${order[$i]}" == "$cur" ]] && idx=$i
+    done
+    if [[ "$cmd" == "cycle-tab" ]]; then
+      next="${order[$(( (idx + 1) % 3 ))]}"
+    else
+      next="${order[$(( (idx + 2) % 3 ))]}"
+    fi
+    "$0" tab "$next"
+    ;;
+  move)
+    move_pm_sel "${2:-right}"
+    ;;
+  accept)
+    tab=$([[ -r "$PM_TAB_FILE" ]] && tr -d '[:space:]' < "$PM_TAB_FILE" || echo "session")
+    sel=$([[ -r "$PM_SEL_FILE" ]] && tr -d '[:space:]' < "$PM_SEL_FILE" || echo "0")
+    [[ "$sel" =~ ^[0-9]+$ ]] || sel=0
+    hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
+    if [[ "$tab" == "session" ]]; then
+      case "$sel" in
+        0) "$0" lock ;;
+        1) "$0" logout ;;
+        2) "$0" reboot ;;
+        3) "$0" poweroff ;;
+      esac
+    elif [[ "$tab" == "themes" && -r "$PM_THEMES_CACHE" ]]; then
+      tid=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); i=int(sys.argv[2]); print(d[i]["id"] if 0<=i<len(d) else "")' "$PM_THEMES_CACHE" "$sel" 2>/dev/null || echo "")
+      [[ -n "$tid" ]] && "$0" apply-theme "$tid"
+    elif [[ "$tab" == "wallpapers" && -r "$PM_WPS_CACHE" ]]; then
+      wp=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); i=int(sys.argv[2]); print(d[i]["path"] if 0<=i<len(d) else "")' "$PM_WPS_CACHE" "$sel" 2>/dev/null || echo "")
+      [[ -n "$wp" ]] && "$0" apply-wallpaper "$wp"
     fi
     ;;
   apply-theme)

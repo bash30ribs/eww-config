@@ -12,6 +12,23 @@
   padding: 2px;
 }
 
+// Invisible close button at rest; only revealed when cursor hovers over it
+.pm-close-btn {
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 15px;
+  color: transparent;
+  background-color: transparent;
+  transition: color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    color: #ffffff;
+    background-color: $bg-surface-hover;
+  }
+}
+
 .pm-session {
   padding: 14px 0 8px 0;
 }
@@ -22,9 +39,11 @@
   border-radius: 14px;
   background-color: $bg-surface;
   color: $fg-primary;
+  border: 1.5px solid transparent;
   transition: all 140ms ease;
 
-  &:hover {
+  &:hover,
+  &.selected {
     background-color: $bg-active-solid;
     color: $fg-on-white;
   }
@@ -56,7 +75,12 @@
   }
 
   &.active {
-    border-color: rgba(255, 255, 255, 0.90);
+    border-color: rgba(255, 255, 255, 0.65);
+  }
+
+  &.selected {
+    border-color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.16);
   }
 }
 

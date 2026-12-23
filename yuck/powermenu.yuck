@@ -21,7 +21,7 @@
               :timeout "2s"
               :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
           (box)
-          (button :class "nav-btn" :halign "end"
+          (button :class "pm-close-btn" :halign "end"
             :timeout "2s"
             :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
@@ -30,19 +30,19 @@
       (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
         ;; Session View
         (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :spacing 16
-          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh lock"
+          (button :class {pm_sel == 0 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh lock"
             (box :orientation "v" :space-evenly false :spacing 4
               (label :class "pm-tile-icon" :text "󰌾")
               (label :class "pm-tile-label" :text "Lock")))
-          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh logout"
+          (button :class {pm_sel == 1 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh logout"
             (box :orientation "v" :space-evenly false :spacing 4
               (label :class "pm-tile-icon" :text "󰍃")
               (label :class "pm-tile-label" :text "Log Out")))
-          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh reboot"
+          (button :class {pm_sel == 2 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh reboot"
             (box :orientation "v" :space-evenly false :spacing 4
               (label :class "pm-tile-icon" :text "󰑓")
               (label :class "pm-tile-label" :text "Restart")))
-          (button :class "pm-tile" :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
+          (button :class {pm_sel == 3 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
             (box :orientation "v" :space-evenly false :spacing 4
               (label :class "pm-tile-icon" :text "󰐥")
               (label :class "pm-tile-label" :text "Power Off"))))
@@ -51,7 +51,7 @@
         (scroll :visible {pm_tab == "themes"} :hscroll true :vscroll false :class "pm-scroll"
           (box :orientation "h" :space-evenly false :spacing 12
             (for t in pm_themes
-              (button :class {t.active ? "pm-media-card active" : "pm-media-card"}
+              (button :class {t.selected ? "pm-media-card selected" : (t.active ? "pm-media-card active" : "pm-media-card")}
                 :timeout "2s"
                 :tooltip {t.name}
                 :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
@@ -63,7 +63,7 @@
         (scroll :visible {pm_tab == "wallpapers"} :hscroll true :vscroll false :class "pm-scroll"
           (box :orientation "h" :space-evenly false :spacing 12
             (for w in pm_wallpapers
-              (button :class {w.active ? "pm-media-card active" : "pm-media-card"}
+              (button :class {w.selected ? "pm-media-card selected" : (w.active ? "pm-media-card active" : "pm-media-card")}
                 :timeout "2s"
                 :tooltip {w.name}
                 :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
