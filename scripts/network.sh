@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 CACHE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 WIFI_CACHE="$CACHE_DIR/eww-wifi-list.json"
 
@@ -109,9 +114,9 @@ case "$cmd" in
     fi
     ;;
   scan)
-    eww update net_scanning=true >/dev/null 2>&1 || true
+    eww_cmd update net_scanning=true
     res=$(get_state yes)
-    eww update network="$res" net_scanning=false >/dev/null 2>&1 || true
+    eww_cmd update network="$res" net_scanning=false
     ;;
   toggle)
     if [[ "$(nmcli radio wifi 2>/dev/null || echo disabled)" == "enabled" ]]; then
@@ -119,7 +124,7 @@ case "$cmd" in
     else
       nmcli radio wifi on >/dev/null 2>&1 || true
     fi
-    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    eww_cmd update network="$(get_state no)"
     ;;
   connect)
     ssid="${2:-}"
@@ -131,17 +136,17 @@ case "$cmd" in
         nmcli dev wifi connect "$ssid" >/dev/null 2>&1 || nmcli connection up "$ssid" >/dev/null 2>&1 || true
       fi
     fi
-    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    eww_cmd update network="$(get_state no)"
     ;;
   disconnect)
     ssid="${2:-}"
     [[ -n "$ssid" ]] && nmcli connection down "$ssid" >/dev/null 2>&1 || true
-    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    eww_cmd update network="$(get_state no)"
     ;;
   forget)
     ssid="${2:-}"
     [[ -n "$ssid" ]] && nmcli connection delete "$ssid" >/dev/null 2>&1 || true
-    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    eww_cmd update network="$(get_state no)"
     ;;
   dns)
     prov="${2:-DHCP}"
@@ -149,6 +154,6 @@ case "$cmd" in
       qdeck-dns "$prov" >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/osd.sh" show "󰇖" "DNS: $prov" -1 >/dev/null 2>&1 &
     fi
-    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    eww_cmd update network="$(get_state no)"
     ;;
 esac

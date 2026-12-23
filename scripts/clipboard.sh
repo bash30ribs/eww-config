@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+eww_query() {
+  timeout 1.0 eww --config "$EWW_CFG" --no-daemonize "$@" 2>/dev/null || true
+}
+
 SCRIPTS="$HOME/.config/eww/scripts"
 BACKEND="$SCRIPTS/qdeck-clipboard.py"
 if [[ ! -f "$BACKEND" ]]; then
@@ -207,7 +215,7 @@ PY
 }
 
 push_data() {
-  eww update clip_data="$(render_json)" >/dev/null 2>&1 || true
+  eww_cmd update clip_data="$(render_json)"
 }
 
 cmd="${1:-get}"
@@ -228,36 +236,37 @@ case "$cmd" in
   tab)
     t="${2:-image}"
     case "$t" in
-      image|text|file) eww update clip_tab="$t" >/dev/null 2>&1 || true ;;
+      image|text|file) eww_cmd update clip_tab="$t" ;;
     esac
     ;;
   search)
     shift || true
     q="$*"
     printf '%s' "$q" > "$QUERY_FILE"
-    eww update clip_query="$q" >/dev/null 2>&1 || true
+    eww_cmd update clip_query="$q"
     push_data
     ;;
   toggle-search)
-    cur=$(eww get clip_search_open 2>/dev/null || echo false)
+    cur=$(eww_query get clip_search_open)
+    [[ -z "$cur" ]] && cur=false
     if [[ "$cur" == "true" ]]; then
       rm -f "$QUERY_FILE"
-      eww update clip_search_open=false clip_query="" >/dev/null 2>&1 || true
+      eww_cmd update clip_search_open=false clip_query=""
       push_data
     else
-      eww update clip_search_open=true >/dev/null 2>&1 || true
+      eww_cmd update clip_search_open=true
     fi
     ;;
   clear-search)
     rm -f "$QUERY_FILE"
-    eww update clip_query="" clip_search_open=false >/dev/null 2>&1 || true
+    eww_cmd update clip_query="" clip_search_open=false
     push_data
     ;;
   filter)
     f="${2:-all}"
     [[ "$f" == "pinned" ]] || f="all"
     printf '%s' "$f" > "$FILTER_FILE"
-    eww update clip_filter="$f" >/dev/null 2>&1 || true
+    eww_cmd update clip_filter="$f"
     push_data
     ;;
   toggle-filter)
@@ -265,7 +274,7 @@ case "$cmd" in
     next="pinned"
     [[ "$cur" == "pinned" ]] && next="all"
     printf '%s' "$next" > "$FILTER_FILE"
-    eww update clip_filter="$next" >/dev/null 2>&1 || true
+    eww_cmd update clip_filter="$next"
     push_data
     ;;
   copy)
@@ -301,7 +310,7 @@ case "$cmd" in
     # Safer two-stage delete: click once to arm (drains back in 2.5s), click again to clear
     if [[ -r "$CLEAR_ARM_TOKEN" ]]; then
       rm -f "$CLEAR_ARM_TOKEN"
-      eww update clip_clear_armed=false >/dev/null 2>&1 || true
+      eww_cmd update clip_clear_armed=false
       if [[ -f "$BACKEND" ]]; then
         python3 "$BACKEND" clear >/dev/null 2>&1 || true
         push_data
@@ -309,19 +318,19 @@ case "$cmd" in
     else
       tok="$$:$(date +%s%N)"
       echo "$tok" > "$CLEAR_ARM_TOKEN"
-      eww update clip_clear_armed=true >/dev/null 2>&1 || true
+      eww_cmd update clip_clear_armed=true
       (
         sleep 2.5
         if [[ -r "$CLEAR_ARM_TOKEN" && "$(< "$CLEAR_ARM_TOKEN")" == "$tok" ]]; then
           rm -f "$CLEAR_ARM_TOKEN"
-          eww update clip_clear_armed=false >/dev/null 2>&1 || true
+          eww_cmd update clip_clear_armed=false
         fi
       ) </dev/null >/dev/null 2>&1 &
     fi
     ;;
   clear)
     rm -f "$CLEAR_ARM_TOKEN"
-    eww update clip_clear_armed=false >/dev/null 2>&1 || true
+    eww_cmd update clip_clear_armed=false
     if [[ -f "$BACKEND" ]]; then
       python3 "$BACKEND" clear >/dev/null 2>&1 || true
       push_data

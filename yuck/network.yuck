@@ -33,10 +33,10 @@
         (box :orientation "h" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
           (input :class "mono-input" :hexpand true :password true
             :value wifi_pass
-            :onchange "eww update wifi_pass='{}'"
-            :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww update wifi_selected='' wifi_pass=''")
+            :onchange "eww --config ~/.config/eww --no-daemonize update wifi_pass='{}'"
+            :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww --config ~/.config/eww --no-daemonize update wifi_selected='' wifi_pass=''")
           (button :class "pill-btn active"
-            :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww update wifi_selected='' wifi_pass=''"
+            :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww --config ~/.config/eww --no-daemonize update wifi_selected='' wifi_pass=''"
             "Join"))
         (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :visible {network.enabled}
           (button :class {network.dns == "DHCP" ? "seg-btn active" : "seg-btn"} :timeout "2s"
@@ -55,7 +55,7 @@
             (for net in {network.networks}
               (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
                 (button :class "clip-row-main" :hexpand true
-                  :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
+                  :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww --config ~/.config/eww --no-daemonize update wifi_selected='${net.ssid}' wifi_pass=''"}
                   (centerbox :orientation "h"
                     (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
                       (label :class "row-dot" :text {net.active ? "●" : "○"})

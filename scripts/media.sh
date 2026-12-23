@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 ART_FILE="$STATE_DIR/eww-media-art"
 ART_URL_FILE="$STATE_DIR/eww-media-art.url"
@@ -295,17 +300,17 @@ case "$cmd" in
   listen) run_py listen ;;
   toggle)
     playerctl play-pause >/dev/null 2>&1 || true
-    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update media="$(bash "$0" get)"
     ;;
   next)
     playerctl next >/dev/null 2>&1 || true
     sleep 0.15
-    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update media="$(bash "$0" get)"
     ;;
   prev)
     playerctl previous >/dev/null 2>&1 || true
     sleep 0.15
-    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update media="$(bash "$0" get)"
     ;;
   seek)
     pct="${2:-0}"
@@ -314,6 +319,6 @@ case "$cmd" in
       target=$(awk -v p="$pct" -v l="$len_us" 'BEGIN { if (p<0) p=0; if (p>100) p=100; printf "%.1f", (l / 1e6) * (p / 100.0) }')
       playerctl position "$target" >/dev/null 2>&1 || true
     fi
-    eww update media="$(bash "$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update media="$(bash "$0" get)"
     ;;
 esac

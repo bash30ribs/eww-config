@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 CPU_STATE="$STATE_DIR/eww-cpu-prev.json"
 KA_PID_FILE="$STATE_DIR/eww-keepawake.pid"
@@ -354,7 +359,7 @@ PY
     [[ "$target" == "power-saver" ]] && pl="Saver"
     [[ "$target" == "performance" ]] && pl="Turbo"
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
   toggle-turbo)
     cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
@@ -365,7 +370,7 @@ PY
     fi
     powerprofilesctl set "$next" >/dev/null 2>&1 || true
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
   cycle-profile)
     dir="${2:-next}"
@@ -385,7 +390,7 @@ PY
     fi
     powerprofilesctl set "$next" >/dev/null 2>&1 || true
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
   toggle-keepawake)
     if [[ "$(is_keepawake)" == "true" ]]; then
@@ -397,7 +402,7 @@ PY
       echo $! > "$KA_PID_FILE"
       "$HOME/.config/eww/scripts/osd.sh" show "󰅶" "Keep Awake" -1 >/dev/null 2>&1 &
     fi
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
   toggle-blur)
     if [[ "$(is_blur)" == "true" ]]; then
@@ -407,7 +412,7 @@ PY
       hyprctl eval 'hl.config({ decoration = { blur = { enabled = true } } })' >/dev/null 2>&1 || hyprctl keyword decoration:blur:enabled 1 >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/osd.sh" show "󰂵" "Blur On" -1 >/dev/null 2>&1 &
     fi
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
   toggle-dnd)
     mkdir -p "$(dirname "$DND_FILE")"
@@ -419,6 +424,6 @@ PY
       printf '{"dnd":true}\n' > "$DND_FILE"
       "$HOME/.config/eww/scripts/osd.sh" show "󰂛" "DND On" -1 >/dev/null 2>&1 &
     fi
-    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    eww_cmd update sysinfo="$("$0" get)"
     ;;
 esac

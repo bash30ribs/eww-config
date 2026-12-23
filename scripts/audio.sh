@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 get_state() {
   local raw vol_pct muted mic_raw mic_muted icon sinks
   raw=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo "Volume: 0.00")
@@ -91,34 +96,34 @@ case "$cmd" in
     val="${2:-50}"
     pct=$(awk -v v="$val" 'BEGIN { if (v < 0) v = 0; if (v > 100) v = 100; printf "%.2f", v / 100 }')
     wpctl --no-osd set-volume @DEFAULT_AUDIO_SINK@ "$pct" >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   raise)
     step="${2:-5}"
     wpctl --no-osd set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${step}%+" >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   lower)
     step="${2:-5}"
     wpctl --no-osd set-volume @DEFAULT_AUDIO_SINK@ "${step}%-" >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   mute)
     wpctl --no-osd set-mute @DEFAULT_AUDIO_SINK@ toggle >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   mic-mute)
     wpctl --no-osd set-mute @DEFAULT_AUDIO_SOURCE@ toggle >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   set-mic)
     val="${2:-50}"
     pct=$(awk -v v="$val" 'BEGIN { if (v < 0) v = 0; if (v > 100) v = 100; printf "%.2f", v / 100 }')
     wpctl --no-osd set-volume @DEFAULT_AUDIO_SOURCE@ "$pct" >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
   sink)
     wpctl set-default "${2}" >/dev/null 2>&1 || true
-    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update audio="$(get_state)"
     ;;
 esac

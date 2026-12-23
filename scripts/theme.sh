@@ -2,6 +2,9 @@
 set -euo pipefail
 
 CFG="$HOME/.config/eww"
+eww_cmd() {
+  timeout 1.5 eww --config "$CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
 THEME_FILE="$CFG/theme-preset"
 STYLE_FILE="$CFG/bar-style"
 ASSETS="$CFG/assets"
@@ -70,22 +73,22 @@ case "$cmd" in
     case "$preset" in
       obsidian)
         update_ear_fill "#000000"
-        eww update bar_theme="obsidian" >/dev/null 2>&1 || true
+        eww_cmd update bar_theme="obsidian"
         ;;
       slate)
         update_ear_fill "#0c1118"
-        eww update bar_theme="slate" >/dev/null 2>&1 || true
+        eww_cmd update bar_theme="slate"
         ;;
       frost)
         update_ear_fill "#17191f"
-        eww update bar_theme="frost" >/dev/null 2>&1 || true
+        eww_cmd update bar_theme="frost"
         ;;
       wall)
         pair=$(extract_wall_colors)
         wn="${pair%%|*}"
         wp="${pair#*|}"
         update_ear_fill "${wn:-#000000}"
-        eww update wall_notch="${wn:-#000000}" wall_popup="${wp:-rgba(12, 13, 17, 0.99)}" bar_theme="wall" >/dev/null 2>&1 || true
+        eww_cmd update wall_notch="${wn:-#000000}" wall_popup="${wp:-rgba(12, 13, 17, 0.99)}" bar_theme="wall"
         ;;
     esac
     ;;
@@ -96,7 +99,7 @@ case "$cmd" in
       *) style="notch" ;;
     esac
     printf '%s\n' "$style" > "$STYLE_FILE"
-    eww update bar_style="$style" >/dev/null 2>&1 || true
+    eww_cmd update bar_style="$style"
     ;;
   next-style)
     cur="notch"
@@ -107,7 +110,7 @@ case "$cmd" in
       *)       next="notch";   label="Notch Bar" ;;
     esac
     printf '%s\n' "$next" > "$STYLE_FILE"
-    eww update bar_style="$next" >/dev/null 2>&1 || true
+    eww_cmd update bar_style="$next"
     "$CFG/scripts/osd.sh" show "󰕮" "$label" -1 >/dev/null 2>&1 &
     ;;
 esac

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 get_state() {
   local powered=false devices="[]" connected_count=0 icon="󰂲"
   if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
@@ -100,26 +105,26 @@ case "$cmd" in
     else
       bluetoothctl power on >/dev/null 2>&1 || true
     fi
-    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update bluetooth="$(get_state)"
     ;;
   connect)
     mac="${2:-}"
     [[ -n "$mac" ]] && bluetoothctl connect "$mac" >/dev/null 2>&1 || true
-    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update bluetooth="$(get_state)"
     ;;
   disconnect)
     mac="${2:-}"
     [[ -n "$mac" ]] && bluetoothctl disconnect "$mac" >/dev/null 2>&1 || true
-    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update bluetooth="$(get_state)"
     ;;
   forget)
     mac="${2:-}"
     [[ -n "$mac" ]] && bluetoothctl remove "$mac" >/dev/null 2>&1 || true
-    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update bluetooth="$(get_state)"
     ;;
   scan)
-    eww update bt_scanning=true >/dev/null 2>&1 || true
+    eww_cmd update bt_scanning=true
     timeout 6 bluetoothctl scan on >/dev/null 2>&1 || true
-    eww update bluetooth="$(get_state)" bt_scanning=false >/dev/null 2>&1 || true
+    eww_cmd update bluetooth="$(get_state)" bt_scanning=false
     ;;
 esac

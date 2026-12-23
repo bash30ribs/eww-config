@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/eww-cal-state"
 
 read_ym() {
@@ -81,7 +86,7 @@ case "$cmd" in
     vy=$(date +%Y)
     vm=$(date +%-m)
     write_ym "$vy" "$vm"
-    eww update cal_data="$(render_json "$vy" "$vm")" >/dev/null 2>&1 || true
+    eww_cmd update cal_data="$(render_json "$vy" "$vm")"
     ;;
   prev|next)
     read_ym
@@ -93,7 +98,7 @@ case "$cmd" in
       if (( vm > 12 )); then vm=1; vy=$(( vy + 1 )); fi
     fi
     write_ym "$vy" "$vm"
-    eww update cal_data="$(render_json "$vy" "$vm")" >/dev/null 2>&1 || true
+    eww_cmd update cal_data="$(render_json "$vy" "$vm")"
     ;;
   jump)
     vy="${2:-$(date +%Y)}"
@@ -103,6 +108,6 @@ case "$cmd" in
       vm=$(date +%-m)
     fi
     write_ym "$vy" "$vm"
-    eww update cal_data="$(render_json "$vy" "$vm")" >/dev/null 2>&1 || true
+    eww_cmd update cal_data="$(render_json "$vy" "$vm")"
     ;;
 esac

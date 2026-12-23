@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 SCRIPTS="$HOME/.config/eww/scripts"
 SHOT_DIR="$HOME/Pictures/Screenshots"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
@@ -17,11 +22,11 @@ get_val() {
 }
 
 push_state() {
-  eww update \
+  eww_cmd update \
     snip_mode="$(get_val "$MODE_FILE" rect)" \
     snip_delay="$(get_val "$DELAY_FILE" 0)" \
     snip_cursor="$(get_val "$CURSOR_FILE" false)" \
-    snip_annot="$(get_val "$ANNOT_FILE" false)" >/dev/null 2>&1 || true
+    snip_annot="$(get_val "$ANNOT_FILE" false)"
 }
 
 cmd="${1:-state}"

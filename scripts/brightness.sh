@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
 get_pct() {
   for dev in /sys/class/backlight/*; do
     if [[ -r "$dev/brightness" && -r "$dev/max_brightness" ]]; then
@@ -63,17 +68,17 @@ case "$cmd" in
     (( target < 1 )) && target=1
     (( target > 100 )) && target=100
     brightnessctl -c backlight set "${target}%" >/dev/null 2>&1 || true
-    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
     ;;
   raise)
     step="${2:-5}"
     brightnessctl -c backlight set "${step}%+" >/dev/null 2>&1 || true
-    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
     ;;
   lower)
     step="${2:-5}"
     brightnessctl -c backlight set "${step}%-" >/dev/null 2>&1 || true
-    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
     ;;
   set-hz)
     next="${2:-60}"
@@ -84,7 +89,7 @@ case "$cmd" in
     sc=$(hyprctl monitors -j | jq -r '.[0].scale // 1')
     hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
     "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
-    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
     ;;
   toggle-hz)
     st=$(get_state)
@@ -101,6 +106,6 @@ case "$cmd" in
       hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
     fi
-    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
     ;;
 esac

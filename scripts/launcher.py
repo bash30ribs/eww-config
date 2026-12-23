@@ -455,13 +455,17 @@ def push(mode=None, query=None, update_query=False, sel=0):
     sel, items = annotate_selection(raw_items, sel)
     save_items_cache(mode, eff_mode, query, sel, items)
     payload = json.dumps({"mode": eff_mode, "count": len(items), "sel": sel, "items": items})
-    args = ["eww", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
+    eww_cfg = os.path.expanduser("~/.config/eww")
+    args = ["eww", "--config", eww_cfg, "--no-daemonize", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
     if update_query:
         args.append(f"launcher_query={query}")
-    subprocess.run(
-        args,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    try:
+        subprocess.run(
+            args,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5,
+        )
+    except Exception:
+        pass
 
 
 def move_sel(delta):
@@ -478,9 +482,10 @@ def move_sel(delta):
         sel, new_items = annotate_selection(items, sel)
         save_items_cache(mode, eff_mode, query, sel, new_items)
         payload = json.dumps({"mode": eff_mode, "count": len(new_items), "sel": sel, "items": new_items})
+        eww_cfg = os.path.expanduser("~/.config/eww")
         subprocess.run(
-            ["eww", "update", f"launcher_data={payload}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ["eww", "--config", eww_cfg, "--no-daemonize", "update", f"launcher_data={payload}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5,
         )
     except Exception:
         pass
