@@ -24,12 +24,25 @@ ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery p
 
 with_lock() {
   exec 8>"$POPUP_LOCK"
-  flock -w 1 8 || exit 0
+  flock -w 0.5 8 || exit 0
 }
 
 try_lock() {
   exec 8>"$POPUP_LOCK"
   flock -n 8 || exit 0
+}
+
+force_lock() {
+  exec 8>"$POPUP_LOCK"
+  flock -w 0.3 8 || true
+}
+
+close_lock_fd() {
+  exec 8>&- 2>/dev/null || true
+}
+
+eww_cmd() {
+  timeout 0.8 eww "$@" >/dev/null 2>&1 || true
 }
 
 clear_open_flags() {
@@ -59,7 +72,7 @@ close_from_snapshot() {
     to_close+=(popup_backdrop)
   fi
   if ((${#to_close[@]} > 0)); then
-    eww close "${to_close[@]}" >/dev/null 2>&1 || true
+    eww_cmd close "${to_close[@]}"
   fi
 }
 
@@ -69,39 +82,46 @@ run_fold_cascade() {
   (
     exec 8>&-
     for step in 2 3 4; do
-      sleep 0.025
+      sleep 0.035
       if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
         exit 0
       fi
-      eww update popup_fold="$step" >/dev/null 2>&1 || exit 0
+      timeout 0.5 eww update popup_fold="$step" >/dev/null 2>&1 || exit 0
     done
   ) </dev/null >/dev/null 2>&1 &
 }
 
 close_all_now() {
   local active="${1:-}"
-  local was_revealed=0
-  [[ -z "$active" ]] && active=$(eww active-windows 2>/dev/null || true)
-  rm -f "$FOLD_TOKEN"
+  [[ -z "$active" ]] && active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
   leave_launcher_submap
   clear_open_flags
-  # Roll options back in and retract the carpet smoothly into its origin button
-  for p in popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_snip popup_notifs powermenu; do
-    if grep -q "^${p}:" <<< "$active"; then
-      was_revealed=1
-      break
-    fi
-  done
-  if (( was_revealed == 1 )); then
-    eww update popup_fold=0 popup_revealed="" >/dev/null 2>&1 || true
-    sleep 0.19
-  fi
+  # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
-    eww update active_popup="" popup_revealed="" popup_fold=0 bar_expanded=false >/dev/null 2>&1 || true
-  else
-    eww update active_popup="" popup_revealed="" popup_fold=0 >/dev/null 2>&1 || true
+    eww_cmd update bar_expanded=false
   fi
+}
+
+retract_and_close_async() {
+  local tok="$$:$(date +%s%N)"
+  echo "$tok" > "$POPUP_TOKEN"
+  rm -f "$FOLD_TOKEN" "$POPUP_HOVERED"
+  leave_launcher_submap
+  eww_cmd update popup_fold=0 popup_revealed=""
+  (
+    exec 8>&-
+    sleep 0.16
+    if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
+      force_lock
+      if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
+        rm -f "$POPUP_TOKEN"
+        close_all_now ""
+      fi
+    fi
+  ) </dev/null >/dev/null 2>&1 &
 }
 
 enter_launcher_submap() {
@@ -265,12 +285,12 @@ case "$cmd" in
     ) </dev/null >/dev/null 2>&1 &
     ;;
   popup-enter)
-    with_lock
+    # Lock-free so hover events never stall clicks or time out past 200ms
     echo 1 > "$POPUP_HOVERED"
     rm -f "$POPUP_TOKEN" "$HOVER_TOKEN" "$MEDIA_HOVER_TOKEN"
     ;;
   popup-leave)
-    with_lock
+    # Lock-free so hover-lost never blocks or times out
     rm -f "$POPUP_HOVERED"
     schedule_popup_close
     ;;
@@ -318,11 +338,15 @@ case "$cmd" in
     name="${2:-}"
     target="popup_${name}"
     with_lock
-    active=$(eww active-windows 2>/dev/null || true)
+    active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
     if grep -q "^${target}:" <<< "$active"; then
-      rm -f "$POPUP_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN"
+      rm -f "$MEDIA_HOVER_TOKEN"
       [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
-      close_all_now "$active"
+      if [[ "$name" == "launcher" ]]; then
+        close_all_now "$active"
+      else
+        retract_and_close_async
+      fi
       exit 0
     fi
     open_target_fast "$active" "$name" "$target"
@@ -414,22 +438,23 @@ case "$cmd" in
   powermenu)
     tab="${2:-session}"
     with_lock
-    active=$(eww active-windows 2>/dev/null || true)
+    active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
     if grep -q "^powermenu:" <<< "$active"; then
-      rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-      close_all_now "$active"
+      retract_and_close_async
     else
-      rm -f "$POPUP_HOVERED"
+      rm -f "$POPUP_HOVERED" "$FOLD_TOKEN"
+      leave_launcher_submap
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
-      eww update active_popup="" popup_revealed="" popup_fold=0 >/dev/null 2>&1 || true
-      "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab"
+      eww_cmd update active_popup="" popup_revealed="" popup_fold=0
       if ! grep -q "^popup_backdrop:" <<< "$active"; then
-        eww open popup_backdrop >/dev/null 2>&1 || true
+        eww_cmd open popup_backdrop
       fi
-      eww open powermenu >/dev/null 2>&1 || true
-      eww update popup_revealed="powermenu" popup_fold=1 >/dev/null 2>&1 || true
+      eww_cmd open powermenu
+      eww_cmd update popup_revealed="powermenu" popup_fold=1
       run_fold_cascade
+      # Load theme/wallpaper thumbnails asynchronously so the lock is never held
+      ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
       schedule_popup_close
     fi
     ;;
@@ -446,8 +471,11 @@ case "$cmd" in
     fi
     ;;
   close-all)
-    with_lock
-    rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
+    # Emergency & backdrop dismiss: ALWAYS reset submap and tokens before lock,
+    # never sleep while holding the lock, and never silently drop on lock contention.
+    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
+    leave_launcher_submap
+    force_lock
     close_all_now ""
     ;;
 esac
