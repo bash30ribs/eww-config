@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget cc_popup []
-  (box :class "popup-card cc-card" :orientation "v" :space-evenly false :spacing 11
+  (box :class "popup-card cc-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 11
     ;; Header
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
@@ -38,12 +40,14 @@
         (label :class "metric-val" :text "${sysinfo.temp}°")
         (progress :class "slim-progress" :value {sysinfo.temp})))
 
-    ;; Quiet Single-Line Peak Process (real-time total-CPU %)
+    ;; Quiet Single-Line Peak Process + CPU Sparkline (real-time total-CPU %)
     (centerbox :orientation "h"
-      (label :class "meta-text" :halign "start" :text "Peak")
+      (box :orientation "h" :halign "start" :spacing 8 :space-evenly false :valign "center"
+        (label :class "meta-text" :text "Peak")
+        (label :class "cc-spark" :visible {sysinfo.spark != ""} :text {sysinfo.spark}))
       (box)
-      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false
-        (label :class "peak-name" :limit-width 18 :text {sysinfo.peak_name})
+      (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
+        (label :class "peak-name" :limit-width 16 :text {sysinfo.peak_name})
         (label :class "peak-cpu" :text {sysinfo.peak_cpu})))
 
     (box :class "divider")
@@ -68,20 +72,20 @@
     ;; Bar Style & Palette Switchers
     (box :orientation "v" :space-evenly false :spacing 6
       (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
-        (button :class {bar_style == "notch" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_style == "notch" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh bar-style notch" "Notch")
-        (button :class {bar_style == "island" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_style == "island" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh bar-style island" "Island")
-        (button :class {bar_style == "compact" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_style == "compact" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh bar-style compact" "Compact"))
       (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
-        (button :class {bar_theme == "obsidian" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_theme == "obsidian" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh set obsidian" "Obsidian")
-        (button :class {bar_theme == "slate" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_theme == "slate" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh set slate" "Slate")
-        (button :class {bar_theme == "frost" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_theme == "frost" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh set frost" "Frost")
-        (button :class {bar_theme == "wall" ? "seg-btn active" : "seg-btn"}
+        (button :class {bar_theme == "wall" ? "seg-btn active" : "seg-btn"} :timeout "1s"
           :onclick "~/.config/eww/scripts/theme.sh set wall" "Wall")))
 
     ;; Bottom Action Row

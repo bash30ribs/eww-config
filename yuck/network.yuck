@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget network_popup []
-  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 10
+  (box :class "popup-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 10
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
         (label :class "card-title" :halign "start" :text "Wi-Fi")
@@ -32,19 +34,32 @@
         :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww update wifi_selected='' wifi_pass=''"
         "Join"))
 
+    ;; DNS Provider Segmented Switcher (backed by qdeck-dns)
+    (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :visible {network.enabled}
+      (button :class {network.dns == "DHCP" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+        :onclick "~/.config/eww/scripts/network.sh dns DHCP &" "DHCP")
+      (button :class {network.dns == "Cloudflare" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+        :onclick "~/.config/eww/scripts/network.sh dns Cloudflare &" "Cloudflare")
+      (button :class {network.dns == "Google" ? "seg-btn active" : "seg-btn"} :timeout "2s"
+        :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))
+
     (box :class "divider" :visible {network.enabled})
 
     (scroll :vscroll true :hscroll false :class "popup-scroll" :visible {network.enabled}
       (box :orientation "v" :space-evenly false :spacing 4
         (for net in {network.networks}
-          (button :class {net.active ? "list-row active" : "list-row"}
-            :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
-            (centerbox :orientation "h"
-              (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
-                (label :class "row-dot" :text {net.active ? "●" : "○"})
-                (label :limit-width 22 :text {net.ssid}))
-              (box)
-              (label :class "meta-text" :halign "end" :text "${net.signal}%"))))))))
+          (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
+            (button :class "clip-row-main" :hexpand true
+              :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww update wifi_selected='${net.ssid}' wifi_pass=''"}
+              (centerbox :orientation "h"
+                (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
+                  (label :class "row-dot" :text {net.active ? "●" : "○"})
+                  (label :limit-width 18 :text {net.ssid})
+                  (label :class "row-lock" :visible {net.secured} :text "󰌾"))
+                (box)
+                (label :class "meta-text" :halign "end" :text "${net.signal}%")))
+            (button :class "clip-act" :visible {net.active} :tooltip "Forget network"
+              :onclick "~/.config/eww/scripts/network.sh forget '${net.ssid}' &" "󰅖")))))))
 
 (defwindow popup_network
   :monitor 0

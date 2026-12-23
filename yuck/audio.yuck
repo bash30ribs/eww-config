@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget audio_popup []
-  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 12
+  (box :class "popup-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 12
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
         (label :class "card-title" :halign "start" :text "Audio")
@@ -19,13 +21,16 @@
       (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.vol}
         :onchange "~/.config/eww/scripts/audio.sh set {}"))
 
-    ;; Mic Quick Row
-    (centerbox :orientation "h"
-      (label :class "meta-text" :halign "start" :text "Microphone")
-      (box)
-      (button :class {audio.mic_muted ? "pill-btn" : "pill-btn active"}
-        :onclick "~/.config/eww/scripts/audio.sh mic-mute"
-        (label :text {audio.mic_muted ? "󰍭  Muted" : "󰍬  Live"})))
+    ;; Mic Input Row (mute toggle + real volume slider)
+    (box :orientation "v" :space-evenly false :spacing 6
+      (centerbox :orientation "h"
+        (label :class "meta-text" :halign "start" :text "Microphone")
+        (box)
+        (button :class {audio.mic_muted ? "pill-btn" : "pill-btn active"}
+          :onclick "~/.config/eww/scripts/audio.sh mic-mute"
+          (label :text {audio.mic_muted ? "󰍭  Muted" : "󰍬  ${audio.mic_vol}%"})))
+      (scale :class "mono-scale" :hexpand true :min 0 :max 101 :value {audio.mic_vol}
+        :onchange "~/.config/eww/scripts/audio.sh set-mic {}"))
 
     (box :class "divider")
 

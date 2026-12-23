@@ -75,6 +75,17 @@ case "$cmd" in
     brightnessctl -c backlight set "${step}%-" >/dev/null 2>&1 || true
     eww update brightness="$(get_state)" >/dev/null 2>&1 || true
     ;;
+  set-hz)
+    next="${2:-60}"
+    st=$(get_state)
+    mon=$(echo "$st" | jq -r '.name')
+    w=$(hyprctl monitors -j | jq -r '.[0].width // 1920')
+    h=$(hyprctl monitors -j | jq -r '.[0].height // 1200')
+    sc=$(hyprctl monitors -j | jq -r '.[0].scale // 1')
+    hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
+    eww update brightness="$(get_state)" >/dev/null 2>&1 || true
+    ;;
   toggle-hz)
     st=$(get_state)
     hz=$(echo "$st" | jq -r '.hz')
@@ -88,6 +99,7 @@ case "$cmd" in
       h=$(hyprctl monitors -j | jq -r '.[0].height // 1200')
       sc=$(hyprctl monitors -j | jq -r '.[0].scale // 1')
       hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
+      "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
     fi
     eww update brightness="$(get_state)" >/dev/null 2>&1 || true
     ;;

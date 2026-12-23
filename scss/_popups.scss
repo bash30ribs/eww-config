@@ -140,7 +140,7 @@
   min-width: 26px;
   min-height: 26px;
   border-radius: 999px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 15px;
   color: $fg-secondary;
   background-color: transparent;
@@ -156,7 +156,7 @@
   min-width: 30px;
   min-height: 30px;
   border-radius: 999px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 14px;
   color: $fg-primary;
   background-color: $bg-surface;
@@ -172,7 +172,7 @@
 }
 
 .popup-icon {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 14px;
   color: $fg-secondary;
 }
@@ -374,10 +374,23 @@
 }
 
 .peak-cpu {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 11px;
   font-weight: 600;
   color: $fg-primary;
+}
+
+.cc-spark {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  color: $fg-secondary;
+  letter-spacing: 0px;
+}
+
+.row-lock {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  color: $fg-muted;
 }
 
 .cc-toggle {
@@ -540,13 +553,13 @@
 }
 
 .clip-tag {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 10px;
   color: $fg-muted;
 }
 
 .clip-ext-badge {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 9px;
   font-weight: 700;
   color: $fg-primary;
@@ -559,7 +572,7 @@
   min-width: 24px;
   min-height: 24px;
   border-radius: 7px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 12px;
   color: $fg-muted;
   background-color: transparent;
@@ -594,7 +607,7 @@
   min-width: 26px;
   min-height: 26px;
   border-radius: 999px;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 13px;
   color: $fg-secondary;
   background-color: transparent;
@@ -706,7 +719,7 @@
 }
 
 .media-art-fallback {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 26px;
   color: $fg-muted;
 }
@@ -718,7 +731,7 @@
 }
 
 .media-app-glyph {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 12px;
   color: $fg-muted;
 }
@@ -733,7 +746,7 @@
   min-width: 32px;
   min-height: 32px;
   border-radius: 0;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 18px;
   color: $fg-secondary;
   background-color: transparent;
@@ -749,7 +762,7 @@
   min-width: 36px;
   min-height: 36px;
   border-radius: 0;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
   font-size: 24px;
   color: $fg-primary;
   background-color: transparent;

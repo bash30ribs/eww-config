@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget brightness_popup []
-  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 12
+  (box :class "popup-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 12
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
         (label :class "card-title" :halign "start" :text "Display")
@@ -19,13 +21,17 @@
 
     (box :class "divider" :visible {brightness.has_high_hz})
 
-    ;; Refresh Rate Toggle
+    ;; Refresh Rate Segmented Selector
     (centerbox :orientation "h" :visible {brightness.has_high_hz}
       (label :class "meta-text" :halign "start" :text "Refresh Rate")
       (box)
-      (button :class "pill-btn"
-        :onclick "~/.config/eww/scripts/brightness.sh toggle-hz"
-        (label :text "${brightness.hz} Hz")))))
+      (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :halign "end"
+        (button :class {brightness.hz <= brightness.min_hz + 2 ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.min_hz}"
+          "${brightness.min_hz} Hz")
+        (button :class {brightness.hz >= brightness.max_hz - 2 ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.max_hz}"
+          "${brightness.max_hz} Hz")))))
 
 (defwindow popup_brightness
   :monitor 0

@@ -6,9 +6,9 @@ get_state() {
   if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
     powered=true
     devices=$(python3 -c '
-import json, subprocess
+import json, re, subprocess
 def run(args):
-    return subprocess.run(args, capture_output=True, text=True).stdout
+    return subprocess.run(args, capture_output=True, text=True, timeout=2.0).stdout
 paired = {}
 for line in run(["bluetoothctl", "devices", "Paired"]).splitlines():
     parts = line.split(None, 2)
@@ -21,7 +21,17 @@ for line in run(["bluetoothctl", "devices", "Connected"]).splitlines():
         connected.add(parts[1])
 devs = []
 for mac, name in paired.items():
-    devs.append({"mac": mac, "name": name, "connected": mac in connected})
+    is_conn = mac in connected
+    batt = -1
+    if is_conn:
+        try:
+            info = run(["bluetoothctl", "info", mac])
+            m = re.search(r"Battery Percentage:.*?\((\d+)\)", info)
+            if m:
+                batt = int(m.group(1))
+        except Exception:
+            pass
+    devs.append({"mac": mac, "name": name, "connected": is_conn, "battery": batt})
 devs.sort(key=lambda d: (not d["connected"], d["name"].lower()))
 print(json.dumps(devs))
 ' 2>/dev/null || echo "[]")
@@ -45,7 +55,9 @@ cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
   listen)
-    get_state
+    prev_state=$(get_state)
+    echo "$prev_state"
+    prev_conn=$(echo "$prev_state" | jq -r '[.devices[]? | select(.connected == true) | .name] | sort | join("|")' 2>/dev/null || echo "")
     if command -v dbus-monitor >/dev/null 2>&1; then
       exec 3< <(exec dbus-monitor --system "type='signal',sender='org.bluez'" 2>/dev/null)
       MON_PID=$!
@@ -57,7 +69,20 @@ case "$cmd" in
             now=$(date +%s)
             if (( now - last_emit >= 1 )); then
               last_emit="$now"
-              get_state
+              cur_state=$(get_state)
+              echo "$cur_state"
+              cur_conn=$(echo "$cur_state" | jq -r '[.devices[]? | select(.connected == true) | .name] | sort | join("|")' 2>/dev/null || echo "")
+              if [[ "$cur_conn" != "$prev_conn" ]]; then
+                # Emit subtle BT connect / disconnect OSD toast
+                if [[ -n "$cur_conn" ]]; then
+                  first=$(cut -d'|' -f1 <<< "$cur_conn")
+                  "$HOME/.config/eww/scripts/osd.sh" show "󰂱" "$first" -1 >/dev/null 2>&1 &
+                elif [[ -n "$prev_conn" ]]; then
+                  first=$(cut -d'|' -f1 <<< "$prev_conn")
+                  "$HOME/.config/eww/scripts/osd.sh" show "󰂲" "$first" -1 >/dev/null 2>&1 &
+                fi
+                prev_conn="$cur_conn"
+              fi
             fi
             ;;
         esac
@@ -85,6 +110,11 @@ case "$cmd" in
   disconnect)
     mac="${2:-}"
     [[ -n "$mac" ]] && bluetoothctl disconnect "$mac" >/dev/null 2>&1 || true
+    eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
+    ;;
+  forget)
+    mac="${2:-}"
+    [[ -n "$mac" ]] && bluetoothctl remove "$mac" >/dev/null 2>&1 || true
     eww update bluetooth="$(get_state)" >/dev/null 2>&1 || true
     ;;
   scan)

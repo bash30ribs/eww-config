@@ -9,6 +9,7 @@ get_state() {
   [[ "$raw" == *"[MUTED]"* ]] && muted=true
 
   mic_raw=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || echo "Volume: 0.00")
+  mic_vol=$(echo "$mic_raw" | awk '{ printf "%d", ($2 * 100 + 0.5) }')
   mic_muted=false
   [[ "$mic_raw" == *"[MUTED]"* ]] && mic_muted=true
 
@@ -51,10 +52,11 @@ print(json.dumps(sinks))
   jq -cn \
     --argjson vol "$vol_pct" \
     --argjson muted "$muted" \
+    --argjson mic_vol "$mic_vol" \
     --argjson mic_muted "$mic_muted" \
     --arg icon "$icon" \
     --argjson sinks "$sinks" \
-    '{vol: $vol, muted: $muted, mic_muted: $mic_muted, icon: $icon, sinks: $sinks}'
+    '{vol: $vol, muted: $muted, mic_vol: $mic_vol, mic_muted: $mic_muted, icon: $icon, sinks: $sinks}'
 }
 
 cmd="${1:-get}"
@@ -107,6 +109,12 @@ case "$cmd" in
     ;;
   mic-mute)
     wpctl --no-osd set-mute @DEFAULT_AUDIO_SOURCE@ toggle >/dev/null 2>&1 || true
+    eww update audio="$(get_state)" >/dev/null 2>&1 || true
+    ;;
+  set-mic)
+    val="${2:-50}"
+    pct=$(awk -v v="$val" 'BEGIN { if (v < 0) v = 0; if (v > 100) v = 100; printf "%.2f", v / 100 }')
+    wpctl --no-osd set-volume @DEFAULT_AUDIO_SOURCE@ "$pct" >/dev/null 2>&1 || true
     eww update audio="$(get_state)" >/dev/null 2>&1 || true
     ;;
   sink)

@@ -38,7 +38,7 @@ fi
 if [[ -r "$CFG/theme-preset" ]]; then
   tp=$(tr -d '[:space:]' < "$CFG/theme-preset")
   case "$tp" in
-    obsidian|slate|frost|wall) eww --config "$CFG" update bar_theme="$tp" >/dev/null 2>&1 || true ;;
+    obsidian|slate|frost|wall) "$CFG/scripts/theme.sh" set "$tp" >/dev/null 2>&1 || true ;;
   esac
 fi
 

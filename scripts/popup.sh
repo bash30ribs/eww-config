@@ -263,6 +263,30 @@ case "$cmd" in
       fi
     fi
     ;;
+  clip-step)
+    # Single-step clipboard drawer trigger for 3-finger vertical swipe gesture
+    try_lock
+    STEP_CD="$STATE_DIR/eww-clip-step-cd"
+    now_ms=$(date +%s%3N)
+    last_ms=0
+    [[ -r "$STEP_CD" ]] && last_ms=$(< "$STEP_CD" || echo 0)
+    if [[ "$last_ms" =~ ^[0-9]+$ ]] && (( now_ms - last_ms < 550 )); then
+      exit 0
+    fi
+    echo "$now_ms" > "$STEP_CD"
+    active=$(eww active-windows 2>/dev/null || true)
+    if ! grep -q "^popup_clipboard:" <<< "$active"; then
+      open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
+    else
+      tab=$(eww get clip_tab 2>/dev/null || echo "image")
+      case "$tab" in
+        image) eww update clip_tab="text" >/dev/null 2>&1 || true ;;
+        text)  eww update clip_tab="file" >/dev/null 2>&1 || true ;;
+        *)     eww update clip_tab="image" >/dev/null 2>&1 || true ;;
+      esac
+      schedule_popup_close
+    fi
+    ;;
   powermenu)
     tab="${2:-session}"
     with_lock

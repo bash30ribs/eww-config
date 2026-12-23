@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget osd_pill []
-  (box :class "osd-card" :orientation "h" :space-evenly false :spacing 12
+  (box :class "osd-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "h" :space-evenly false :spacing 12
     (label :class "osd-icon" :text osd_icon)
     (progress :class "slim-progress osd-progress" :visible {osd_pct >= 0} :value {osd_pct >= 0 ? osd_pct : 0} :valign "center")
     (label :class "osd-label" :show-truncated false :text osd_label)))

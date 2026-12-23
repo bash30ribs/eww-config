@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget calendar_popup []
-  (box :class "popup-card cal-card" :orientation "h" :space-evenly false :spacing 16
+  (box :class "popup-card cal-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "h" :space-evenly false :spacing 16
     ;; Left Hero Column: Weekday, Display Day, Live Time & Year Progress Ring
     (box :class "cal-hero" :orientation "v" :space-evenly false :width 172
       (box :orientation "v" :space-evenly false :spacing 12 :vexpand true :valign "start"

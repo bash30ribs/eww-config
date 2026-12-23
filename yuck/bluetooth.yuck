@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget bluetooth_popup []
-  (box :class "popup-card" :orientation "v" :space-evenly false :spacing 10
+  (box :class "popup-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 10
     (centerbox :orientation "h"
       (box :orientation "v" :space-evenly false :halign "start"
         (label :class "card-title" :halign "start" :text "Bluetooth")
@@ -27,14 +29,18 @@
     (box :orientation "v" :space-evenly false :spacing 4 :visible {bluetooth.powered}
       (label :class "meta-text" :visible {arraylength(bluetooth.devices) == 0} :halign "center" :text "No paired devices")
       (for dev in {bluetooth.devices}
-        (button :class {dev.connected ? "list-row active" : "list-row"}
-          :onclick {dev.connected ? "~/.config/eww/scripts/bluetooth.sh disconnect '${dev.mac}' &" : "~/.config/eww/scripts/bluetooth.sh connect '${dev.mac}' &"}
-          (centerbox :orientation "h"
-            (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
-              (label :class "row-dot" :text {dev.connected ? "●" : "○"})
-              (label :limit-width 24 :text {dev.name}))
-            (box)
-            (label :class "meta-text" :halign "end" :text {dev.connected ? "Connected" : "Pair"})))))))
+        (box :class {dev.connected ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
+          (button :class "clip-row-main" :hexpand true
+            :onclick {dev.connected ? "~/.config/eww/scripts/bluetooth.sh disconnect '${dev.mac}' &" : "~/.config/eww/scripts/bluetooth.sh connect '${dev.mac}' &"}
+            (centerbox :orientation "h"
+              (box :orientation "h" :space-evenly false :spacing 8 :halign "start"
+                (label :class "row-dot" :text {dev.connected ? "●" : "○"})
+                (label :limit-width 20 :text {dev.name}))
+              (box)
+              (label :class "meta-text" :halign "end"
+                :text {dev.connected ? (dev.battery >= 0 ? "${dev.battery}%" : "Connected") : "Pair"})))
+          (button :class "clip-act" :tooltip "Forget device"
+            :onclick "~/.config/eww/scripts/bluetooth.sh forget '${dev.mac}' &" "󰅖"))))))
 
 (defwindow popup_bluetooth
   :monitor 0

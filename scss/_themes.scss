@@ -1,0 +1,105 @@
+// Instant zero-reload theme overrides (avoids eww 0.5.0 file-watcher reload freeze)
+
+.notch-body.theme-obsidian {
+  background-color: #000000;
+}
+
+.popup-card.theme-obsidian,
+.pm-card.theme-obsidian {
+  background-color: rgba(12, 13, 17, 0.99);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.osd-card.theme-obsidian {
+  background-color: rgba(12, 13, 17, 0.97);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+// Slate preset (cool dark blue-slate)
+.notch-body.theme-slate {
+  background-color: #0c1118;
+}
+
+.popup-card.theme-slate,
+.pm-card.theme-slate {
+  background-color: rgba(14, 19, 27, 0.99);
+  border-color: rgba(186, 208, 240, 0.22);
+  color: #eef3fb;
+
+  .seg-track,
+  .cc-toggle,
+  .action-row,
+  .pill-btn,
+  .clip-img-card,
+  .clip-row,
+  .pm-tile,
+  .icon-toggle {
+    background-color: rgba(186, 208, 240, 0.11);
+  }
+
+  .seg-btn.active,
+  .list-row.active {
+    background-color: rgba(186, 208, 240, 0.26);
+    color: #f4f8ff;
+  }
+
+  .pill-btn.active,
+  .cc-toggle.active,
+  .icon-toggle.active {
+    background-color: rgba(214, 228, 248, 0.96);
+    color: #0c1118;
+  }
+
+  .divider,
+  .v-divider,
+  .cal-v-divider {
+    background-color: rgba(186, 208, 240, 0.18);
+  }
+}
+
+.osd-card.theme-slate {
+  background-color: rgba(14, 19, 27, 0.97);
+  border-color: rgba(186, 208, 240, 0.22);
+  color: #eef3fb;
+}
+
+// Frost preset (crisp elevated neutral dark)
+.notch-body.theme-frost {
+  background-color: #17191f;
+}
+
+.popup-card.theme-frost,
+.pm-card.theme-frost {
+  background-color: rgba(23, 25, 31, 0.99);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+
+  .seg-track,
+  .cc-toggle,
+  .action-row,
+  .pill-btn,
+  .clip-img-card,
+  .clip-row,
+  .pm-tile,
+  .icon-toggle {
+    background-color: rgba(255, 255, 255, 0.13);
+  }
+
+  .seg-btn.active,
+  .list-row.active {
+    background-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+  }
+
+  .divider,
+  .v-divider,
+  .cal-v-divider {
+    background-color: rgba(255, 255, 255, 0.20);
+  }
+}
+
+.osd-card.theme-frost {
+  background-color: rgba(23, 25, 31, 0.97);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}

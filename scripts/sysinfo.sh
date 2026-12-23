@@ -259,10 +259,16 @@ def is_dnd():
 
 # Refresh slower external states only when popup_cc is open or every ~20s
 cached_profile, cached_blur = "balanced", True
+BLOCKS = "▁▂▃▄▅▆▇█"
+cpu_hist = []
 tick = 0
 while True:
     cc_open = os.path.exists(cc_open_flag)
     cpu, pk_name, pk_cpu = read_cpu(cc_open)
+    cpu_hist.append(cpu)
+    if len(cpu_hist) > 14:
+        cpu_hist = cpu_hist[-14:]
+    spark = "".join(BLOCKS[min(7, max(0, int(v * 7 / 100)))] for v in cpu_hist)
     ram_pct, ram_gb = read_mem()
     temp = read_temp()
     if cc_open or tick % 10 == 0:
@@ -273,6 +279,7 @@ while True:
     plabel = "SAVER" if cached_profile == "power-saver" else ("TURBO" if cached_profile == "performance" else "BALANCED")
     print(json.dumps({
         "cpu": cpu,
+        "spark": spark,
         "ram_pct": ram_pct,
         "ram_gb": ram_gb,
         "temp": temp,
@@ -312,6 +319,7 @@ PY
     dnd=$(is_dnd)
     jq -cn \
       --argjson cpu "$cpu" \
+      --arg spark "" \
       --argjson ram_pct "$ram_pct" \
       --arg ram_gb "$ram_gb" \
       --argjson temp "$temp" \
@@ -325,6 +333,7 @@ PY
       --argjson dnd "$dnd" \
       '{
         cpu: $cpu,
+        spark: $spark,
         ram_pct: $ram_pct,
         ram_gb: $ram_gb,
         temp: $temp,
@@ -339,24 +348,64 @@ PY
       }'
     ;;
   profile)
-    powerprofilesctl set "${2:-balanced}" >/dev/null 2>&1 || true
+    target="${2:-balanced}"
+    powerprofilesctl set "$target" >/dev/null 2>&1 || true
+    pl="Balanced"
+    [[ "$target" == "power-saver" ]] && pl="Saver"
+    [[ "$target" == "performance" ]] && pl="Turbo"
+    "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
+    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    ;;
+  toggle-turbo)
+    cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+    if [[ "$cur" == "performance" ]]; then
+      next="balanced"; pl="Balanced"
+    else
+      next="performance"; pl="Turbo"
+    fi
+    powerprofilesctl set "$next" >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
+    eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
+    ;;
+  cycle-profile)
+    dir="${2:-next}"
+    cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+    if [[ "$dir" == "next" ]]; then
+      case "$cur" in
+        power-saver) next="balanced"; pl="Balanced" ;;
+        balanced)    next="performance"; pl="Turbo" ;;
+        *)           next="power-saver"; pl="Saver" ;;
+      esac
+    else
+      case "$cur" in
+        performance) next="balanced"; pl="Balanced" ;;
+        balanced)    next="power-saver"; pl="Saver" ;;
+        *)           next="performance"; pl="Turbo" ;;
+      esac
+    fi
+    powerprofilesctl set "$next" >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
     eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
     ;;
   toggle-keepawake)
     if [[ "$(is_keepawake)" == "true" ]]; then
       kill "$(< "$KA_PID_FILE")" 2>/dev/null || true
       rm -f "$KA_PID_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰒲" "Sleep On" -1 >/dev/null 2>&1 &
     else
       nohup systemd-inhibit --what=idle --who="eww" --why="Keep awake toggled" sleep infinity >/dev/null 2>&1 &
       echo $! > "$KA_PID_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰅶" "Keep Awake" -1 >/dev/null 2>&1 &
     fi
     eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
     ;;
   toggle-blur)
     if [[ "$(is_blur)" == "true" ]]; then
       hyprctl eval 'hl.config({ decoration = { blur = { enabled = false } } })' >/dev/null 2>&1 || hyprctl keyword decoration:blur:enabled 0 >/dev/null 2>&1 || true
+      "$HOME/.config/eww/scripts/osd.sh" show "󰂵" "Blur Off" -1 >/dev/null 2>&1 &
     else
       hyprctl eval 'hl.config({ decoration = { blur = { enabled = true } } })' >/dev/null 2>&1 || hyprctl keyword decoration:blur:enabled 1 >/dev/null 2>&1 || true
+      "$HOME/.config/eww/scripts/osd.sh" show "󰂵" "Blur On" -1 >/dev/null 2>&1 &
     fi
     eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
     ;;
@@ -365,8 +414,10 @@ PY
     cur=$(is_dnd)
     if [[ "$cur" == "true" ]]; then
       printf '{"dnd":false}\n' > "$DND_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰂚" "Alerts On" -1 >/dev/null 2>&1 &
     else
       printf '{"dnd":true}\n' > "$DND_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰂛" "DND On" -1 >/dev/null 2>&1 &
     fi
     eww update sysinfo="$("$0" get)" >/dev/null 2>&1 || true
     ;;

@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget media_popup []
-  (box :class "popup-card media-card" :orientation "v" :space-evenly false :spacing 12
+  (box :class "popup-card media-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 12
     (box :visible {!media.active} :orientation "v" :space-evenly false :spacing 4 :halign "center"
       (label :class "clip-empty" :text "Nothing playing"))
 

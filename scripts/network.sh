@@ -50,6 +50,10 @@ get_state() {
   active_ssid=$(echo "$networks" | jq -r '[.[] | select(.active == true)][0].ssid // ""' 2>/dev/null || echo "")
   active_sig=$(echo "$networks" | jq -r '[.[] | select(.active == true)][0].signal // 0' 2>/dev/null || echo 0)
   ip_addr=$(nmcli -t -f IP4.ADDRESS dev show 2>/dev/null | head -n 1 | cut -d: -f2 | cut -d/ -f1 || echo "")
+  dns_provider="DHCP"
+  if command -v qdeck-dns >/dev/null 2>&1; then
+    dns_provider=$(qdeck-dns 2>/dev/null || echo "DHCP")
+  fi
 
   if [[ "$enabled" != "true" ]]; then
     icon="󰤭"
@@ -70,9 +74,10 @@ get_state() {
     --arg ssid "$active_ssid" \
     --argjson signal "$active_sig" \
     --arg ip "${ip_addr:-}" \
+    --arg dns "$dns_provider" \
     --arg icon "$icon" \
     --argjson networks "$networks" \
-    '{enabled: $enabled, connected: ($ssid != ""), ssid: $ssid, signal: $signal, ip: $ip, icon: $icon, networks: $networks}'
+    '{enabled: $enabled, connected: ($ssid != ""), ssid: $ssid, signal: $signal, ip: $ip, dns: $dns, icon: $icon, networks: $networks}'
 }
 
 cmd="${1:-get}"
@@ -136,6 +141,14 @@ case "$cmd" in
   forget)
     ssid="${2:-}"
     [[ -n "$ssid" ]] && nmcli connection delete "$ssid" >/dev/null 2>&1 || true
+    eww update network="$(get_state no)" >/dev/null 2>&1 || true
+    ;;
+  dns)
+    prov="${2:-DHCP}"
+    if command -v qdeck-dns >/dev/null 2>&1; then
+      qdeck-dns "$prov" >/dev/null 2>&1 || true
+      "$HOME/.config/eww/scripts/osd.sh" show "󰇖" "DNS: $prov" -1 >/dev/null 2>&1 &
+    fi
     eww update network="$(get_state no)" >/dev/null 2>&1 || true
     ;;
 esac

@@ -3,7 +3,9 @@
 ;; ============================================================================
 
 (defwidget pm_widget []
-  (box :class "pm-card" :orientation "v" :space-evenly false :spacing 12
+  (box :class "pm-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 12
     ;; Borderless Recessed Segmented Tabs
     (centerbox :orientation "h"
       (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"

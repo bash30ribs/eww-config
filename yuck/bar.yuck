@@ -46,7 +46,7 @@
         :markup {media.title_markup}))))
 
 (defwidget bar_left []
-  (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 12 :valign "center"
+  (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 18 :valign "center"
     (bar_workspaces)
     (label :class "bar-submap" :valign "center" :visible {active_win.submap != ""} :text {active_win.submap})
     (bar_media_pill)
@@ -66,7 +66,7 @@
       (label :class "bar-time" :valign "center" :show-truncated false :text time_hm))))
 
 (defwidget bar_right []
-  (box :class "bar-section bar-right" :orientation "h" :space-evenly false :spacing 16 :valign "center"
+  (box :class "bar-section bar-right" :orientation "h" :space-evenly false :spacing 14 :valign "center"
     ;; Bluetooth (icon only)
     (button
       :valign "center"
@@ -93,7 +93,7 @@
         :timeout "1s"
         :onclick "~/.config/eww/scripts/popup.sh toggle audio"
         :onrightclick "~/.config/eww/scripts/audio.sh mute"
-        (box :orientation "h" :space-evenly false :spacing 7 :valign "center"
+        (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
           (label :class "bar-icon" :valign "center" :text {audio.icon})
           (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%"))))
 
@@ -119,15 +119,33 @@
         (label :class "bar-icon-sm bat-bolt" :valign "center" :visible {battery.charging} :text "󱐋")
         (label :class "bar-icon-sm" :valign "center" :visible {!battery.charging && battery.pct <= 20} :text "󰁺")))
 
-    ;; System / Control Center
-    (button
+    ;; System / Control Center (right-click = Turbo toggle, scroll = cycle profiles)
+    (eventbox
       :valign "center"
-      :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
-      :timeout "1s"
-      :onclick "~/.config/eww/scripts/popup.sh toggle cc"
-      (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
-        (label :class "bar-icon" :valign "center" :text "󰓅")
-        (label :class "bar-num" :valign "center" :show-truncated false :text "${sysinfo.cpu}%")))))
+      :onscroll "~/.config/eww/scripts/sysinfo.sh cycle-profile $([ '{}' = 'up' ] && echo next || echo prev)"
+      (button
+        :valign "center"
+        :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
+        :timeout "1s"
+        :onclick "~/.config/eww/scripts/popup.sh toggle cc"
+        :onrightclick "~/.config/eww/scripts/sysinfo.sh toggle-turbo"
+        (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
+          (label :class "bar-icon" :valign "center" :text "󰓅")
+          (label :class "bar-num" :valign "center" :show-truncated false :text "${sysinfo.cpu}%")
+          (label :class "bar-icon-sm bar-ka-dot" :valign "center" :visible {sysinfo.keep_awake} :text "󰅶")
+          (label :class "bar-icon-sm bar-dnd-dot" :valign "center" :visible {sysinfo.dnd} :text "󰂛"))))))
+
+(defwidget bar_notif []
+  (eventbox
+    :valign "center"
+    :halign "center"
+    :cursor "pointer"
+    :tooltip "Click to dismiss"
+    :onclick "~/.config/eww/scripts/notify.sh dismiss ${notif.id}"
+    (box :class {notif.urgency == 2 ? "bar-notif critical" : "bar-notif"}
+         :orientation "h" :space-evenly false :spacing 8 :valign "center" :halign "center"
+      (label :class "bar-notif-icon" :valign "center" :text {notif.icon})
+      (label :class "bar-notif-text" :valign "center" :show-truncated false :markup {notif.markup}))))
 
 (defwidget notch_bar []
   (eventbox
@@ -137,20 +155,38 @@
     :onscroll "~/.config/eww/scripts/popup.sh clip-scroll {}"
     (box :class "notch-outer style-${bar_style}" :orientation "h" :space-evenly false :valign "start"
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
-      (box :class "notch-body style-${bar_style}" :orientation "h" :space-evenly false :valign "start"
+      (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : "notch-body style-${bar_style} theme-${bar_theme}"}
+           :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}
+           :orientation "h" :space-evenly false :valign "center"
         (revealer
-          :reveal bar_expanded
+          :reveal {!notif.active && bar_expanded}
           :transition "none"
           :duration "0ms"
           :valign "center"
           (bar_left))
-        (bar_clock)
         (revealer
-          :reveal bar_expanded
+          :reveal {!notif.active}
+          :transition "crossfade"
+          :duration "220ms"
+          :valign "center"
+          (bar_clock))
+        (revealer
+          :reveal {!notif.active && bar_expanded}
           :transition "none"
           :duration "0ms"
           :valign "center"
-          (bar_right)))
+          (bar_right))
+        (revealer
+          :reveal {notif.active}
+          :transition "slideright"
+          :duration "300ms"
+          :valign "center"
+          (revealer
+            :reveal {notif.active}
+            :transition "crossfade"
+            :duration "260ms"
+            :valign "center"
+            (bar_notif))))
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-right.svg"))))
 
 (defwindow top_bar
