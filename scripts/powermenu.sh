@@ -155,7 +155,7 @@ case "$cmd" in
         theme-switch "$name" >/dev/null 2>&1 &
       fi
     fi
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     ;;
   apply-wallpaper)
     path="${2:-}"
@@ -167,22 +167,22 @@ case "$cmd" in
       fi
       ln -sfn "$path" "$THEMES_DIR/current/default.png" 2>/dev/null || true
     fi
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     ;;
   lock)
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     (loginctl lock-session || hyprlock || swaylock) >/dev/null 2>&1 &
     ;;
   logout)
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     (hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit || loginctl terminate-user "$USER") >/dev/null 2>&1 &
     ;;
   reboot)
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     systemctl reboot >/dev/null 2>&1 &
     ;;
   poweroff)
-    eww close powermenu >/dev/null 2>&1 || true
+    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     systemctl poweroff >/dev/null 2>&1 &
     ;;
 esac

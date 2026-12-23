@@ -17,6 +17,9 @@ Minimal monochrome `#000000` obsidian notch bar and event-driven desktop widgets
   - `network.yuck` — Wi-Fi scanner with progress pill, DNS switcher (`DHCP` / `Cloudflare` / `Google`), security lock icons, Forget, and password entry
   - `bluetooth.yuck` — Paired devices with battery %, connect/disconnect OSD toasts, Forget, and scan progress pill
   - `clipboard.yuck` — 3-stage pull-down drawer (`Screenshots`, `Text`, `Files`) with expanding header search, `All`/`Pinned` filter, arm-and-drain `Clear?`, drag-and-drop, right-click paste, `Swappy` annotate, and `Nautilus` reveal
+  - `launcher.yuck` — 4-mode Spotlight App Drawer (`Apps`, `Windows @`, `Calc =`, `Commands >`) with cached GTK icons, recency scoring, and safe AST math
+  - `snipping.yuck` — Snipping HUD (`Region` / `Window` / `Full`, delay `0s|3s|5s`, cursor toggle, `Swappy` annotate toggle)
+  - `notifs.yuck` — Notification History Center backed by `notifyd.py` (last 20 alerts, DND toggle, Clear history)
   - `powermenu.yuck` — Session / Themes / Wallpapers bottom overlay
   - `osd.yuck` — Bottom capsule OSD for volume, brightness, profile, bar style, refresh rate, DNS, and Bluetooth events
 - `scss/` — Base tokens (`_palette.scss`, `_tokens.scss`), instant zero-reload theme overrides (`_themes.scss`), and component styles
@@ -36,7 +39,7 @@ Minimal monochrome `#000000` obsidian notch bar and event-driven desktop widgets
   - Scroll audio / brightness: adjust volume / brightness (right-click audio = mute)
   - Right-click CPU/CC: toggle Turbo; scroll CPU/CC: cycle power profiles
   - Media slot: left-click art = play/pause, left-click title = popup, hover = `1.3s` preview, middle-click = play/pause, right-click = next, scroll = next/prev
-- **Shortcuts**: `Super + B` toggle bar, `Super + C` Control Center, `Super + V` clipboard drawer, `Super + Shift + W` / `Ctrl + Shift + W` / `Super + Alt + W` cycle bar style, `Super + Escape` / `Super + Space` / `Super + Alt + Space` power menu / wallpapers / themes
+- **Shortcuts**: `Alt + Space` / `Super + D` / `Super + R` App Drawer, `Super + Shift + S` Snipping HUD, `Super + B` toggle bar, `Super + C` Control Center, `Super + V` clipboard drawer, `Super + Shift + W` / `Ctrl + Shift + W` / `Super + Alt + W` cycle bar style, `Super + Escape` / `Super + Space` / `Super + Alt + Space` power menu / wallpapers / themes
 - **Notifications**: Centered Dynamic-Island notch expansion (`notifyd.py` via `Gio.DBus`, `2.8s` auto-retract, click to dismiss, DND aware)
 - **Themes**: `Obsidian` / `Slate` / `Frost` / `Wall` — instant zero-reload class/`style` switch (persisted in `theme-preset`)
 - **Bar styles**: `Notch` / `Island` / `Compact` — live switch (persisted in `bar-style`)

@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""Fast 4-mode Spotlight App Drawer backend for Eww (Apps / Windows / Calc / Cmd).
+
+Features:
+- Resolves real desktop icons via GTK IconTheme (with fast mtime-keyed cache).
+- Supports acronym + prefix + substring + recency scoring.
+- Safe AST math evaluator for Calc mode (or `=` prefix anywhere).
+- Live Hyprland window switcher for Windows mode (or `@` prefix).
+- Built-in shell actions + custom command execution for Cmd mode (or `>` prefix).
+"""
+
+import ast
+import configparser
+import json
+import math
+import operator
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+CACHE_DIR = os.path.expanduser("~/.cache/eww")
+APPS_CACHE = os.path.join(CACHE_DIR, "launcher-apps.json")
+HIST_FILE = os.path.expanduser("~/.local/state/eww/launcher-recent.json")
+STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+MODE_FILE = os.path.join(STATE_DIR, "eww-launcher-mode")
+QUERY_FILE = os.path.join(STATE_DIR, "eww-launcher-query")
+
+APP_DIRS = [
+    os.path.expanduser("~/.local/share/applications"),
+    "/usr/local/share/applications",
+    "/usr/share/applications",
+    os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
+    "/var/lib/flatpak/exports/share/applications",
+]
+
+SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+
+SAFE_FUNCS = {
+    "sqrt": math.sqrt,
+    "abs": abs,
+    "round": round,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log10,
+    "ln": math.log,
+    "pow": pow,
+    "pi": math.pi,
+    "e": math.e,
+}
+
+QUICK_CMDS = [
+    {"id": "cmd:files", "name": "Files", "sub": "Open Nautilus", "icon": "󰉋", "cmd": "nautilus --new-window"},
+    {"id": "cmd:term", "name": "Terminal", "sub": "Open Kitty", "icon": "󰆍", "cmd": "kitty"},
+    {"id": "cmd:btop", "name": "Activity Monitor", "sub": "Open btop in Kitty", "icon": "󰓅", "cmd": "kitty -e btop"},
+    {"id": "cmd:snip", "name": "Snip Screen", "sub": "Open Snipping HUD", "icon": "󰄀", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh toggle snip")},
+    {"id": "cmd:clip", "name": "Clipboard Drawer", "sub": "Screenshots / Text / Files", "icon": "󰅍", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh toggle clipboard")},
+    {"id": "cmd:cc", "name": "Control Center", "sub": "System & toggles", "icon": "󰒓", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh toggle cc")},
+    {"id": "cmd:notifs", "name": "Notifications", "sub": "Open notification history", "icon": "󰂚", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh toggle notifs")},
+    {"id": "cmd:wall", "name": "Wallpapers", "sub": "Switch wallpaper", "icon": "󰋩", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh powermenu wallpapers")},
+    {"id": "cmd:theme", "name": "Themes", "sub": "Switch theme preset", "icon": "󰏘", "cmd": os.path.expanduser("~/.config/eww/scripts/popup.sh powermenu themes")},
+    {"id": "cmd:lock", "name": "Lock Screen", "sub": "Lock current session", "icon": "󰌾", "cmd": os.path.expanduser("~/.config/eww/scripts/powermenu.sh lock")},
+    {"id": "cmd:reboot", "name": "Restart", "sub": "Reboot system", "icon": "󰑓", "cmd": os.path.expanduser("~/.config/eww/scripts/powermenu.sh reboot")},
+    {"id": "cmd:poweroff", "name": "Power Off", "sub": "Shut down system", "icon": "󰐥", "cmd": os.path.expanduser("~/.config/eww/scripts/powermenu.sh poweroff")},
+]
+
+
+def safe_eval(expr):
+    expr = expr.strip().lstrip("=").strip().replace("×", "*").replace("÷", "/").replace("^", "**")
+    if not expr or len(expr) > 120:
+        return None
+    if not re.match(r"^[0-9a-zA-Z_+\-*/%.(),\s]+$", expr):
+        return None
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except Exception:
+        return None
+
+    def _ev(node):
+        if isinstance(node, ast.Expression):
+            return _ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in SAFE_FUNCS and isinstance(SAFE_FUNCS[node.id], (int, float)):
+            return SAFE_FUNCS[node.id]
+        if isinstance(node, ast.BinOp) and type(node.op) in SAFE_OPS:
+            if isinstance(node.op, ast.Pow):
+                right = _ev(node.right)
+                if abs(right) > 1000:
+                    raise ValueError("exp too large")
+                return SAFE_OPS[ast.Pow](_ev(node.left), right)
+            return SAFE_OPS[type(node.op)](_ev(node.left), _ev(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in SAFE_OPS:
+            return SAFE_OPS[type(node.op)](_ev(node.operand))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn = SAFE_FUNCS.get(node.func.id)
+            if callable(fn):
+                return fn(*[_ev(a) for a in node.args])
+        raise ValueError("unsafe")
+
+    try:
+        val = _ev(tree)
+        if isinstance(val, float):
+            if math.isinf(val) or math.isnan(val):
+                return None
+            return str(int(val)) if val.is_integer() else f"{val:.6g}"
+        return str(val)
+    except Exception:
+        return None
+
+
+def looks_like_math(q):
+    s = q.strip()
+    if s.startswith("="):
+        return True
+    return bool(re.search(r"\d", s) and re.search(r"[+\-*/%^×÷()]", s) and re.match(r"^[0-9a-zA-Z_+\-*/%.(),\s×÷^]+$", s))
+
+
+def resolve_icon_path(icon_name):
+    if not icon_name:
+        return ""
+    s = icon_name.strip()
+    if s.startswith("file://"):
+        s = s[7:]
+    if os.path.isfile(s):
+        return s
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk
+        theme = Gtk.IconTheme.get_default()
+        if theme:
+            base = re.sub(r"\.(png|svg|xpm|ico)$", "", s, flags=re.I)
+            for cand in (s, base, base.lower()):
+                info = theme.lookup_icon(cand, 48, 0)
+                if info:
+                    fn = info.get_filename()
+                    if fn and os.path.isfile(fn):
+                        return fn
+    except Exception:
+        pass
+    for root in ("/usr/share/pixmaps",):
+        for ext in ("", ".png", ".svg"):
+            p = os.path.join(root, s + ext)
+            if os.path.isfile(p):
+                return p
+    return ""
+
+
+def load_apps(force=False):
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    # Compute directory mtimes to skip rescanning when unchanged
+    sig = []
+    for d in APP_DIRS:
+        try:
+            sig.append(f"{d}:{int(os.stat(d).st_mtime)}")
+        except Exception:
+            pass
+    sig_str = "|".join(sig)
+
+    if not force and os.path.isfile(APPS_CACHE):
+        try:
+            cached = json.load(open(APPS_CACHE, encoding="utf-8"))
+            if cached.get("sig") == sig_str and isinstance(cached.get("apps"), list):
+                return cached["apps"]
+        except Exception:
+            pass
+
+    seen_ids = set()
+    apps = []
+    for d in APP_DIRS:
+        if not os.path.isdir(d):
+            continue
+        try:
+            entries = sorted(os.scandir(d), key=lambda e: e.name)
+        except Exception:
+            continue
+        for entry in entries:
+            if not entry.is_file() or not entry.name.endswith(".desktop"):
+                continue
+            app_id = entry.name[:-8]
+            if app_id in seen_ids:
+                continue
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                cp.read(entry.path, encoding="utf-8")
+            except Exception:
+                continue
+            if not cp.has_section("Desktop Entry"):
+                continue
+            sec = cp["Desktop Entry"]
+            if sec.get("Type", "Application") != "Application":
+                continue
+            if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                continue
+            name = sec.get("Name", "").strip()
+            exec_cmd = sec.get("Exec", "").strip()
+            if not name or not exec_cmd:
+                continue
+            # Strip desktop field codes (%u, %U, %f, %F, etc.)
+            clean_exec = re.sub(r"\s+%[a-zA-Z]", "", exec_cmd).strip()
+            generic = sec.get("GenericName", "").strip()
+            comment = sec.get("Comment", "").strip()
+            keywords = sec.get("Keywords", "").replace(";", " ").strip()
+            term = sec.get("Terminal", "false").lower() == "true"
+            icon_raw = sec.get("Icon", "").strip()
+            icon_path = resolve_icon_path(icon_raw)
+            seen_ids.add(app_id)
+            apps.append({
+                "id": f"app:{app_id}",
+                "desktop_id": app_id,
+                "name": name,
+                "sub": generic or comment or app_id,
+                "keywords": keywords,
+                "exec": clean_exec,
+                "terminal": term,
+                "icon": icon_path,
+                "glyph": "󰀻",
+            })
+
+    apps.sort(key=lambda a: a["name"].lower())
+    try:
+        with open(APPS_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"sig": sig_str, "apps": apps}, f)
+    except Exception:
+        pass
+    return apps
+
+
+def load_recent():
+    try:
+        return json.load(open(HIST_FILE, encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def bump_recent(item_id):
+    os.makedirs(os.path.dirname(HIST_FILE), exist_ok=True)
+    rec = load_recent()
+    rec[item_id] = int(rec.get(item_id, 0)) + 1
+    try:
+        with open(HIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+    except Exception:
+        pass
+
+
+def load_windows():
+    try:
+        out = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=1.5).stdout
+        clients = json.loads(out or "[]")
+    except Exception:
+        return []
+    wins = []
+    for c in clients:
+        addr = str(c.get("address") or "")
+        title = str(c.get("title") or "").strip()
+        cls = str(c.get("class") or "").strip()
+        ws = (c.get("workspace") or {}).get("name", "")
+        if not addr or not (title or cls):
+            continue
+        wins.append({
+            "id": f"win:{addr}",
+            "address": addr,
+            "name": (title or cls),
+            "sub": f"{cls} · WS {ws}".strip(" ·"),
+            "icon": resolve_icon_path(cls),
+            "glyph": "󰖯",
+            "cls": cls,
+        })
+    return wins
+
+
+def score_item(q, name, sub="", extra=""):
+    if not q:
+        return 1
+    nl = name.lower()
+    sl = sub.lower()
+    el = extra.lower()
+    if nl == q:
+        return 1000
+    if nl.startswith(q):
+        return 500
+    if q in nl:
+        return 220
+    if q in sl:
+        return 100
+    if q in el:
+        return 60
+    words = re.split(r"[\s\-_]+", nl)
+    acro = "".join(w[0] for w in words if w)
+    if q in acro:
+        return 45
+    return 0
+
+
+def read_file_str(path, default=""):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except Exception:
+        return default
+
+
+def safe_label(s, limit=48):
+    s = " ".join(str(s or "").replace("\r", " ").replace("\n", " ").split())
+    if len(s) > limit:
+        s = s[: limit - 1] + "…"
+    return s.replace("\\", "\\\\")
+
+
+def build_results(mode, query):
+    q_raw = query.strip()
+    eff_mode = mode
+    eff_q = q_raw
+
+    # Smart prefix shortcuts regardless of active tab
+    if q_raw.startswith("="):
+        eff_mode = "calc"
+        eff_q = q_raw[1:].strip()
+    elif q_raw.startswith("@"):
+        eff_mode = "windows"
+        eff_q = q_raw[1:].strip()
+    elif q_raw.startswith(">"):
+        eff_mode = "cmd"
+        eff_q = q_raw[1:].strip()
+    elif mode == "apps" and looks_like_math(q_raw):
+        eff_mode = "calc"
+        eff_q = q_raw
+
+    ql = eff_q.lower()
+    recent = load_recent()
+    results = []
+
+    if eff_mode == "calc":
+        val = safe_eval(eff_q)
+        if val is not None:
+            results.append({
+                "id": f"calc:{val}",
+                "kind": "calc",
+                "name": val,
+                "sub": safe_label(f"{eff_q} = {val}  (click to copy)", 60),
+                "icon": "",
+                "glyph": "󰃬",
+                "action": val,
+            })
+        return eff_mode, results
+
+    if eff_mode == "windows":
+        for w in load_windows():
+            sc = score_item(ql, w["name"], w["sub"], w["cls"])
+            if sc > 0:
+                results.append((sc, {
+                    "id": w["id"],
+                    "kind": "win",
+                    "name": safe_label(w["name"], 46),
+                    "sub": safe_label(w["sub"], 46),
+                    "icon": w["icon"],
+                    "glyph": "󰖯",
+                    "action": w["address"],
+                }))
+        results.sort(key=lambda t: (-t[0], t[1]["name"].lower()))
+        return eff_mode, [r for _, r in results[:12]]
+
+    if eff_mode == "cmd":
+        for c in QUICK_CMDS:
+            sc = score_item(ql, c["name"], c["sub"], c["cmd"])
+            if sc > 0:
+                results.append((sc, {
+                    "id": c["id"],
+                    "kind": "cmd",
+                    "name": safe_label(c["name"], 42),
+                    "sub": safe_label(c["sub"], 48),
+                    "icon": "",
+                    "glyph": c["icon"],
+                    "action": c["cmd"],
+                }))
+        results.sort(key=lambda t: (-t[0], t[1]["name"].lower()))
+        items = [r for _, r in results[:11]]
+        if eff_q:
+            items.append({
+                "id": f"run:{eff_q}",
+                "kind": "run",
+                "name": safe_label(f"Run: {eff_q}", 46),
+                "sub": "Execute shell command",
+                "icon": "",
+                "glyph": "󰆍",
+                "action": eff_q,
+            })
+        return eff_mode, items
+
+    # Apps mode (with recency boost)
+    for a in load_apps():
+        sc = score_item(ql, a["name"], a["sub"], f"{a['desktop_id']} {a['keywords']}")
+        if sc > 0:
+            boost = min(300, int(recent.get(a["id"], 0)) * 20)
+            results.append((sc + boost, {
+                "id": a["id"],
+                "kind": "app",
+                "name": safe_label(a["name"], 42),
+                "sub": safe_label(a["sub"], 48),
+                "icon": a["icon"],
+                "glyph": a["glyph"],
+                "action": a["desktop_id"],
+            }))
+    results.sort(key=lambda t: (-t[0], t[1]["name"].lower()))
+    return eff_mode, [r for _, r in results[:12]]
+
+
+def push(mode=None, query=None, update_query=False):
+    if mode is None:
+        mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
+    if query is None:
+        query = read_file_str(QUERY_FILE, "")
+    eff_mode, items = build_results(mode, query)
+    payload = json.dumps({"mode": eff_mode, "count": len(items), "items": items})
+    args = ["eww", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
+    if update_query:
+        args.append(f"launcher_query={query}")
+    subprocess.run(
+        args,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+def exec_item(item_id):
+    popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
+    osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
+    subprocess.run([popup_sh, "close-all"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    if item_id.startswith("calc:"):
+        val = item_id[5:]
+        subprocess.run(["wl-copy", "--", val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([osd_sh, "show", "󰃬", val, "-1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+
+    if item_id.startswith("win:"):
+        addr = item_id[4:]
+        res = subprocess.run(
+            ["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "address:{addr}" }})'],
+            capture_output=True, text=True,
+        )
+        if res.returncode != 0:
+            subprocess.run(["hyprctl", "dispatch", "focuswindow", f"address:{addr}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+
+    if item_id.startswith("cmd:"):
+        for c in QUICK_CMDS:
+            if c["id"] == item_id:
+                subprocess.Popen(c["cmd"], shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+        return
+
+    if item_id.startswith("run:"):
+        cmdline = item_id[4:]
+        subprocess.Popen(cmdline, shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+
+    if item_id.startswith("app:"):
+        target_id = item_id[4:]
+        bump_recent(item_id)
+        for a in load_apps():
+            if a["desktop_id"] == target_id:
+                cmd = a["exec"]
+                if a.get("terminal"):
+                    cmd = f"kitty -e {cmd}"
+                subprocess.Popen(cmd, shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "open"
+    if cmd == "open":
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            f.write("apps")
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write("")
+        push("apps", "", update_query=True)
+    elif cmd == "mode":
+        m = sys.argv[2] if len(sys.argv) > 2 else "apps"
+        if m not in ("apps", "windows", "calc", "cmd"):
+            m = "apps"
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            f.write(m)
+        push(m, None)
+    elif cmd == "search":
+        q = " ".join(sys.argv[2:])
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write(q)
+        push(None, q)
+    elif cmd == "accept":
+        q = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else read_file_str(QUERY_FILE, "")
+        mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
+        _, items = build_results(mode, q)
+        if items:
+            exec_item(items[0]["id"])
+    elif cmd == "launch":
+        if len(sys.argv) > 2:
+            exec_item(" ".join(sys.argv[2:]))
+    elif cmd == "rebuild":
+        load_apps(force=True)
+        push()
+    elif cmd == "get":
+        mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
+        query = read_file_str(QUERY_FILE, "")
+        eff_mode, items = build_results(mode, query)
+        print(json.dumps({"mode": eff_mode, "count": len(items), "items": items}))
+
+
+if __name__ == "__main__":
+    main()

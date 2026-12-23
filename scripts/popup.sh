@@ -19,7 +19,7 @@ CLIP_STEP_TICKS="${CLIP_STEP_TICKS:-4}"
 CLIP_RESET_MS="${CLIP_RESET_MS:-420}"
 CLIP_COOLDOWN_MS="${CLIP_COOLDOWN_MS:-750}"
 AUTO_CLOSE_SEC="${POPUP_AUTO_CLOSE_SEC:-2}"
-ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media)
+ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_launcher popup_snip popup_notifs)
 
 with_lock() {
   exec 8>"$POPUP_LOCK"
@@ -100,6 +100,9 @@ refresh_popup() {
     bluetooth)  eww update bluetooth="$("$HOME/.config/eww/scripts/bluetooth.sh" get)" >/dev/null 2>&1 || true ;;
     clipboard)  "$HOME/.config/eww/scripts/clipboard.sh" sync >/dev/null 2>&1 || true ;;
     media)      eww update media="$("$HOME/.config/eww/scripts/media.sh" get)" >/dev/null 2>&1 || true ;;
+    launcher)   "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true ;;
+    snip)       "$HOME/.config/eww/scripts/snipping.sh" state >/dev/null 2>&1 || true ;;
+    notifs)     "$HOME/.config/eww/scripts/notify.sh" refresh >/dev/null 2>&1 || true ;;
   esac
 }
 
@@ -115,7 +118,12 @@ open_target_fast() {
     eww open-many popup_backdrop "$target" >/dev/null 2>&1 || true
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
-  schedule_popup_close
+  # Launcher & Snipping HUD stay open until acted on or backdrop clicked
+  if [[ "$name" != "launcher" && "$name" != "snip" ]]; then
+    schedule_popup_close
+  else
+    rm -f "$POPUP_TOKEN"
+  fi
 }
 
 cmd="${1:-close-all}"

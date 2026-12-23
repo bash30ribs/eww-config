@@ -773,3 +773,120 @@
     text-shadow: 0 0 10px rgba(255, 255, 255, 0.42);
   }
 }
+
+// 4-Mode Spotlight App Drawer / Launcher
+.launcher-card {
+  padding: 14px;
+}
+
+.launcher-search-row {
+  background-color: $bg-surface;
+  border: 1px solid $hairline;
+  border-radius: 12px;
+  padding: 6px 8px 6px 12px;
+}
+
+.launcher-search-icon {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 16px;
+  color: $fg-secondary;
+}
+
+.launcher-input {
+  background-color: transparent;
+  color: $fg-primary;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 4px 2px;
+}
+
+.launcher-scroll {
+  min-height: 300px;
+}
+
+.launcher-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: transparent;
+  transition: background-color 120ms ease;
+
+  &:hover,
+  &:focus {
+    background-color: $bg-surface-hover;
+  }
+}
+
+.launcher-icon-wrap {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  background-color: $bg-surface;
+}
+
+.launcher-glyph {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 16px;
+  color: $fg-primary;
+}
+
+.launcher-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.launcher-sub {
+  font-size: 11px;
+  color: $fg-muted;
+}
+
+// Snipping HUD
+.snip-card {
+  padding: 14px;
+}
+
+.snip-go-btn {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+// Notification History Center
+.notifs-card {
+  padding: 14px;
+}
+
+.notifs-scroll {
+  min-height: 220px;
+}
+
+.notif-item {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background-color: $bg-surface;
+  border: 1px solid transparent;
+
+  &.critical {
+    border-color: rgba(242, 109, 109, 0.50);
+    background-color: rgba(242, 109, 109, 0.12);
+  }
+}
+
+.notif-item-icon {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 15px;
+  color: $fg-primary;
+  padding-top: 1px;
+}
+
+.notif-item-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.notif-item-body {
+  font-size: 11px;
+  color: $fg-secondary;
+}

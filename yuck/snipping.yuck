@@ -1,0 +1,57 @@
+;; ============================================================================
+;; Minimal Monochrome Snipping HUD (Region / Window / Full + Delay + Swappy)
+;; ============================================================================
+
+(defwidget snip_popup []
+  (box :class "popup-card snip-card theme-${bar_theme}"
+       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+       :orientation "v" :space-evenly false :spacing 12
+    (centerbox :orientation "h"
+      (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
+        (label :class "card-title" :text "󰄀  Snipping Tool"))
+      (box)
+      (button :class "nav-btn" :halign "end"
+        :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
+
+    ;; Mode Selector
+    (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+      (button :class {snip_mode == "rect" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/snipping.sh mode rect" "󰩭  Region")
+      (button :class {snip_mode == "window" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/snipping.sh mode window" "󰖯  Window")
+      (button :class {snip_mode == "full" ? "seg-btn active" : "seg-btn"}
+        :onclick "~/.config/eww/scripts/snipping.sh mode full" "󰍹  Full"))
+
+    ;; Delay Selector
+    (centerbox :orientation "h"
+      (label :class "meta-text" :halign "start" :valign "center" :text "Delay")
+      (box)
+      (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :halign "end"
+        (button :class {snip_delay == "0" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/snipping.sh delay 0" "0s")
+        (button :class {snip_delay == "3" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/snipping.sh delay 3" "3s")
+        (button :class {snip_delay == "5" ? "seg-btn active" : "seg-btn"}
+          :onclick "~/.config/eww/scripts/snipping.sh delay 5" "5s")))
+
+    ;; Options Row
+    (box :orientation "h" :space-evenly true :spacing 8
+      (button :class {snip_cursor ? "cc-toggle active" : "cc-toggle"}
+        :onclick "~/.config/eww/scripts/snipping.sh toggle-cursor"
+        {snip_cursor ? "󰳽  Cursor On" : "󰳽  Cursor Off"})
+      (button :class {snip_annot ? "cc-toggle active" : "cc-toggle"}
+        :onclick "~/.config/eww/scripts/snipping.sh toggle-annot"
+        {snip_annot ? "󰏫  Annotate On" : "󰏫  Annotate Off"}))
+
+    ;; Primary Capture Button
+    (button :class "pill-btn active snip-go-btn"
+      :onclick "~/.config/eww/scripts/snipping.sh capture ${snip_mode}"
+      "󰄀  Capture ${snip_mode == 'rect' ? 'Region' : (snip_mode == 'window' ? 'Window' : 'Screen')}")))
+
+(defwindow popup_snip
+  :monitor 0
+  :geometry (geometry :x "0px" :y "16px" :width "344px" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (snip_popup))

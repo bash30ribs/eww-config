@@ -66,7 +66,7 @@
           :onclick "~/.config/eww/scripts/sysinfo.sh toggle-keepawake"
           (label :text {sysinfo.keep_awake ? "󰅶  Awake" : "󰒲  Keep Awake"}))
         (button :class "cc-toggle"
-          :onclick "~/.config/eww/scripts/popup.sh close-all && grim -g \"$(slurp)\" - | wl-copy &"
+          :onclick "~/.config/eww/scripts/popup.sh toggle snip"
           (label :text "󰄀  Snip"))))
 
     ;; Bar Style & Palette Switchers
@@ -89,9 +89,13 @@
           :onclick "~/.config/eww/scripts/theme.sh set wall" "Wall")))
 
     ;; Bottom Action Row
-    (button :class "action-row"
-      :onclick "~/.config/eww/scripts/popup.sh close-all && kitty -e btop &"
-      (label :text "󰆍  Activity Monitor  ›"))))
+    (box :orientation "h" :space-evenly true :spacing 6
+      (button :class "action-row"
+        :onclick "~/.config/eww/scripts/popup.sh toggle notifs"
+        (label :text {notif.count > 0 ? "󰂚  Notifs (${notif.count})" : "󰂚  Notifs"}))
+      (button :class "action-row"
+        :onclick "~/.config/eww/scripts/popup.sh close-all && kitty -e btop &"
+        (label :text "󰆍  Activity  ›")))))
 
 (defwindow popup_cc
   :monitor 0

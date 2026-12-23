@@ -15,11 +15,14 @@ import os
 import re
 import signal
 import sys
+import time
 
 import gi
 from gi.repository import GLib, Gio
 
 DND_FILE = os.path.expanduser("~/.local/state/quickshell/notifications.json")
+HIST_FILE = os.path.expanduser("~/.local/state/eww/notif-history.json")
+MAX_HISTORY = 20
 DISMISS_MS = int(os.environ.get("EWW_NOTIF_MS", "2800"))
 MAX_CHARS = 72
 TAG_RE = re.compile(r"<[^>]+>")
@@ -41,6 +44,8 @@ INTROSPECTION_XML = """
     <method name="CloseNotification">
       <arg type="u" name="id" direction="in"/>
     </method>
+    <method name="ClearHistory"/>
+    <method name="RefreshHistory"/>
     <method name="GetCapabilities">
       <arg type="as" name="capabilities" direction="out"/>
     </method>
@@ -87,7 +92,56 @@ APP_ICONS = (
 )
 
 
-def empty_payload():
+def format_ago(ts):
+    diff = max(0, int(time.time() - float(ts or 0)))
+    if diff < 60:
+        return "now"
+    if diff < 3600:
+        return f"{diff // 60}m"
+    if diff < 86400:
+        return f"{diff // 3600}h"
+    return f"{diff // 86400}d"
+
+
+def load_history():
+    try:
+        data = json.load(open(HIST_FILE, "r", encoding="utf-8"))
+        if isinstance(data, list):
+            return data[:MAX_HISTORY]
+    except Exception:
+        pass
+    return []
+
+
+def save_history(items):
+    try:
+        os.makedirs(os.path.dirname(HIST_FILE), exist_ok=True)
+        tmp = HIST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items[:MAX_HISTORY], f, ensure_ascii=False)
+        os.replace(tmp, HIST_FILE)
+    except Exception:
+        pass
+
+
+def history_view(items):
+    out = []
+    for it in items[:MAX_HISTORY]:
+        out.append({
+            "id": int(it.get("id", 0)),
+            "app": str(it.get("app", "")),
+            "summary": str(it.get("summary", "")).replace("\\", "\\\\"),
+            "body": str(it.get("body", "")).replace("\\", "\\\\"),
+            "icon": str(it.get("icon", "󰂚")),
+            "urgency": int(it.get("urgency", 1)),
+            "ts": float(it.get("ts", 0)),
+            "ago": format_ago(it.get("ts", 0)),
+        })
+    return out
+
+
+def empty_payload(history=None):
+    hv = history_view(history or [])
     return {
         "active": False,
         "id": 0,
@@ -98,6 +152,8 @@ def empty_payload():
         "markup": "",
         "icon": "󰂚",
         "urgency": 1,
+        "count": len(hv),
+        "history": hv,
     }
 
 
@@ -168,7 +224,18 @@ class NotchNotifyServer:
         self.timer_id = 0
         self.reg_id = 0
         self.owner_id = 0
+        self.active_payload = None
+        self.history = load_history()
         self.node_info = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
+
+    def current_payload(self):
+        hv = history_view(self.history)
+        if self.active_payload:
+            p = dict(self.active_payload)
+            p["count"] = len(hv)
+            p["history"] = hv
+            return p
+        return empty_payload(self.history)
 
     def start(self):
         self.owner_id = Gio.bus_own_name(
@@ -180,7 +247,7 @@ class NotchNotifyServer:
             self.on_name_lost,
         )
         # Emit initial idle state immediately for Eww
-        emit(empty_payload())
+        emit(empty_payload(self.history))
 
     def on_bus_acquired(self, conn, _name):
         self.conn = conn
@@ -195,7 +262,8 @@ class NotchNotifyServer:
     def on_name_lost(self, _conn, _name):
         # Yield cleanly if another daemon replaces us
         self.cancel_timer()
-        emit(empty_payload())
+        self.active_payload = None
+        emit(empty_payload(self.history))
 
     def cancel_timer(self):
         if self.timer_id:
@@ -222,7 +290,8 @@ class NotchNotifyServer:
         self.cancel_timer()
         nid = self.current_id
         self.current_id = 0
-        emit(empty_payload())
+        self.active_payload = None
+        emit(empty_payload(self.history))
         if nid:
             self.emit_closed_signal(nid, reason)
         return False
@@ -251,6 +320,18 @@ class NotchNotifyServer:
             invocation.return_value(None)
             return
 
+        if method == "ClearHistory":
+            self.history = []
+            save_history(self.history)
+            emit(self.current_payload())
+            invocation.return_value(None)
+            return
+
+        if method == "RefreshHistory":
+            emit(self.current_payload())
+            invocation.return_value(None)
+            return
+
         if method == "Notify":
             app_name, replaces_id, _app_icon, summary, body, _actions, hints, _timeout = params.unpack()
             urgency = 1
@@ -276,9 +357,22 @@ class NotchNotifyServer:
             markup = build_markup(c_sum, c_body, urgency)
             plain = f"{c_sum} · {c_body}" if (c_sum and c_body) else (c_sum or c_body or "Notification")
 
+            # Persist notification into rolling history
+            self.history.insert(0, {
+                "id": nid,
+                "app": c_app,
+                "summary": c_sum or c_app or "Notification",
+                "body": c_body,
+                "icon": icon,
+                "urgency": urgency,
+                "ts": time.time(),
+            })
+            self.history = self.history[:MAX_HISTORY]
+            save_history(self.history)
+
             self.cancel_timer()
             self.current_id = nid
-            emit({
+            self.active_payload = {
                 "active": True,
                 "id": nid,
                 "app": c_app,
@@ -288,7 +382,8 @@ class NotchNotifyServer:
                 "markup": markup,
                 "icon": icon,
                 "urgency": urgency,
-            })
+            }
+            emit(self.current_payload())
             self.timer_id = GLib.timeout_add(DISMISS_MS, self.on_timeout)
             invocation.return_value(GLib.Variant("(u)", (nid,)))
             return
