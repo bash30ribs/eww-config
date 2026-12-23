@@ -9,6 +9,15 @@ exec 9>"$LOCK"
 flock -n 9 || exit 0
 
 if ! eww --config "$CFG" ping >/dev/null 2>&1; then
+  # Clear any stale lock/token files or stuck launcher submap from a prior crash
+  rm -f "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup*.lock "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd*.lock \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open
+  if [[ "$(hyprctl submap 2>/dev/null || echo "")" == "eww-launcher" ]]; then
+    hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
+  fi
   pkill -x eww 2>/dev/null || true
   sleep 0.2
   ( exec 9>&-; setsid -f eww --config "$CFG" daemon >/tmp/eww-daemon.log 2>&1 </dev/null )
