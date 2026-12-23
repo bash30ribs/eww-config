@@ -8,13 +8,13 @@ LOCK="${XDG_RUNTIME_DIR:-/tmp}/eww-start.lock"
 exec 9>"$LOCK"
 flock -n 9 || exit 0
 
-if ! eww --config "$CFG" ping >/dev/null 2>&1; then
+if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
   # Clear any stale lock/token files or stuck launcher submap from a prior crash
   rm -f "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup*.lock "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd*.lock \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-retract-token \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open
   if [[ "$(hyprctl submap 2>/dev/null || echo "")" == "eww-launcher" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
   fi
@@ -23,7 +23,7 @@ if ! eww --config "$CFG" ping >/dev/null 2>&1; then
   ( exec 9>&-; setsid -f eww --config "$CFG" daemon >/tmp/eww-daemon.log 2>&1 </dev/null )
   ready=0
   for _ in $(seq 1 50); do
-    if eww --config "$CFG" ping >/dev/null 2>&1; then
+    if eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
       ready=1
       break
     fi
@@ -33,14 +33,14 @@ if ! eww --config "$CFG" ping >/dev/null 2>&1; then
   sleep 0.2
 fi
 
-if ! eww --config "$CFG" active-windows 2>/dev/null | grep -q "^top_bar:"; then
+if ! eww --config "$CFG" --no-daemonize active-windows 2>/dev/null | grep -q "^top_bar:"; then
   eww --config "$CFG" --no-daemonize open top_bar >/dev/null 2>&1 || true
 fi
 
 if [[ -r "$CFG/bar-style" ]]; then
   bs=$(tr -d '[:space:]' < "$CFG/bar-style")
   case "$bs" in
-    notch|island|compact) eww --config "$CFG" update bar_style="$bs" >/dev/null 2>&1 || true ;;
+    notch|island|compact) eww --config "$CFG" --no-daemonize update bar_style="$bs" >/dev/null 2>&1 || true ;;
   esac
 fi
 

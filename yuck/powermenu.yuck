@@ -12,13 +12,17 @@
         (centerbox :orientation "h"
           (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
             (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
+              :timeout "2s"
               :onclick "~/.config/eww/scripts/powermenu.sh tab session" "󰐥  Session")
             (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
+              :timeout "2s"
               :onclick "~/.config/eww/scripts/powermenu.sh tab themes" "󰏘  Themes")
             (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
+              :timeout "2s"
               :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers" "󰋩  Wallpapers"))
           (box)
           (button :class "nav-btn" :halign "end"
+            :timeout "2s"
             :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
     ;; Fold 2: Session / Themes / Wallpapers Content
@@ -69,6 +73,7 @@
   :focusable false
   :namespace "eww-powermenu"
   (eventbox
+    :timeout "1s"
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "260ms"

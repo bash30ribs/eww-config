@@ -7,17 +7,13 @@
   (box :class "popup-card launcher-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 10
-    ;; Search Header
-    (box :class "launcher-search-row" :orientation "h" :space-evenly false :spacing 10 :valign "center"
-      (label :class "launcher-search-icon"
-        :text {launcher_data.mode == "windows" ? "󰖯" : (launcher_data.mode == "calc" ? "󰃬" : (launcher_data.mode == "cmd" ? "󰆍" : "󰍉"))})
+    ;; Clean Auto-Focused Input (no search button — type directly, Enter launches top match)
+    (box :class "launcher-search-row" :orientation "h" :space-evenly false :valign "center"
       (input :class "launcher-input" :hexpand true :value launcher_query
         :onchange "~/.config/eww/scripts/launcher.py search '{}'"
-        :onaccept "~/.config/eww/scripts/launcher.py accept '{}'")
-      (button :class "nav-btn" :tooltip "Close"
-        :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
+        :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
-    ;; Mode Tabs
+    ;; Mode Tabs (Tab / Shift+Tab cycles modes)
     (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
       (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
         :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
@@ -28,14 +24,14 @@
       (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
         :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
 
-    ;; Results List
+    ;; Results List (Up/Down moves highlight, Enter launches selected)
     (box :orientation "v" :space-evenly false
       (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
         :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
       (scroll :visible {launcher_data.count > 0} :vscroll true :hscroll false :class "launcher-scroll"
         (box :orientation "v" :space-evenly false :spacing 4
           (for item in {launcher_data.items}
-            (button :class "launcher-row"
+            (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
               :onclick "~/.config/eww/scripts/launcher.py launch '${item.id}'"
               (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
                 (box :class "launcher-icon-wrap" :valign "center" :halign "center"

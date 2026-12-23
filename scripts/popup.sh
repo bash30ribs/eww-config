@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 HOVER_TOKEN="$STATE_DIR/eww-hover-token"
 POPUP_TOKEN="$STATE_DIR/eww-popup-token"
+RETRACT_TOKEN="$STATE_DIR/eww-retract-token"
 FOLD_TOKEN="$STATE_DIR/eww-fold-token"
 BAR_HOVERED="$STATE_DIR/eww-bar-hovered"
 POPUP_HOVERED="$STATE_DIR/eww-popup-hovered"
@@ -42,7 +44,11 @@ close_lock_fd() {
 }
 
 eww_cmd() {
-  timeout 0.8 eww "$@" >/dev/null 2>&1 || true
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
+
+eww_query() {
+  timeout 1.0 eww --config "$EWW_CFG" --no-daemonize "$@" 2>/dev/null || true
 }
 
 clear_open_flags() {
@@ -77,24 +83,31 @@ close_from_snapshot() {
 }
 
 run_fold_cascade() {
+  local name="$1"
   local tok="$$:$(date +%s%N)"
   echo "$tok" > "$FOLD_TOKEN"
   (
     exec 8>&-
+    # Let GTK3 paint frame 0 collapsed at the button edge before unrolling
+    sleep 0.03
+    if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
+      exit 0
+    fi
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || exit 0
     for step in 2 3 4; do
-      sleep 0.035
+      sleep 0.045
       if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
         exit 0
       fi
-      timeout 0.5 eww update popup_fold="$step" >/dev/null 2>&1 || exit 0
+      timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold="$step" >/dev/null 2>&1 || exit 0
     done
   ) </dev/null >/dev/null 2>&1 &
 }
 
 close_all_now() {
   local active="${1:-}"
-  [[ -z "$active" ]] && active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
+  [[ -z "$active" ]] && active=$(eww_query active-windows)
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
@@ -107,17 +120,17 @@ close_all_now() {
 
 retract_and_close_async() {
   local tok="$$:$(date +%s%N)"
-  echo "$tok" > "$POPUP_TOKEN"
-  rm -f "$FOLD_TOKEN" "$POPUP_HOVERED"
+  echo "$tok" > "$RETRACT_TOKEN"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
   leave_launcher_submap
   eww_cmd update popup_fold=0 popup_revealed=""
   (
     exec 8>&-
     sleep 0.16
-    if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
+    if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
       force_lock
-      if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
-        rm -f "$POPUP_TOKEN"
+      if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
+        rm -f "$RETRACT_TOKEN"
         close_all_now ""
       fi
     fi
@@ -196,7 +209,17 @@ PY
   (( max_x < 12 )) && max_x=12
   (( pos_x < 12 )) && pos_x=12
   (( pos_x > max_x )) && pos_x=$max_x
-  echo "${pos_x}x${pos_y}"
+  local origin_x
+  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" ]] && (( cy <= 56 )); then
+    origin_x=$(( cx - pos_x - 16 ))
+  else
+    origin_x=$(( w / 2 - 16 ))
+  fi
+  local max_ox=$(( w - 48 ))
+  (( max_ox < 16 )) && max_ox=16
+  (( origin_x < 16 )) && origin_x=16
+  (( origin_x > max_ox )) && origin_x=$max_ox
+  echo "${pos_x}x${pos_y} ${origin_x}"
 }
 
 schedule_popup_close() {
@@ -217,14 +240,14 @@ refresh_popup() {
   local name="$1"
   case "$name" in
     calendar)   "$HOME/.config/eww/scripts/calendar.sh" today >/dev/null 2>&1 || true ;;
-    cc)         eww update sysinfo="$("$HOME/.config/eww/scripts/sysinfo.sh" get)" >/dev/null 2>&1 || true ;;
-    audio)      eww update audio="$("$HOME/.config/eww/scripts/audio.sh" get)" >/dev/null 2>&1 || true ;;
-    brightness) eww update brightness="$("$HOME/.config/eww/scripts/brightness.sh" get)" >/dev/null 2>&1 || true ;;
-    battery)    eww update battery="$("$HOME/.config/eww/scripts/battery.sh" get)" >/dev/null 2>&1 || true ;;
-    network)    eww update network="$("$HOME/.config/eww/scripts/network.sh" get)" >/dev/null 2>&1 || true ;;
-    bluetooth)  eww update bluetooth="$("$HOME/.config/eww/scripts/bluetooth.sh" get)" >/dev/null 2>&1 || true ;;
+    cc)         eww_cmd update sysinfo="$("$HOME/.config/eww/scripts/sysinfo.sh" get)" ;;
+    audio)      eww_cmd update audio="$("$HOME/.config/eww/scripts/audio.sh" get)" ;;
+    brightness) eww_cmd update brightness="$("$HOME/.config/eww/scripts/brightness.sh" get)" ;;
+    battery)    eww_cmd update battery="$("$HOME/.config/eww/scripts/battery.sh" get)" ;;
+    network)    eww_cmd update network="$("$HOME/.config/eww/scripts/network.sh" get)" ;;
+    bluetooth)  eww_cmd update bluetooth="$("$HOME/.config/eww/scripts/bluetooth.sh" get)" ;;
     clipboard)  "$HOME/.config/eww/scripts/clipboard.sh" sync >/dev/null 2>&1 || true ;;
-    media)      eww update media="$("$HOME/.config/eww/scripts/media.sh" get)" >/dev/null 2>&1 || true ;;
+    media)      eww_cmd update media="$("$HOME/.config/eww/scripts/media.sh" get)" ;;
     launcher)   "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true ;;
     snip)       "$HOME/.config/eww/scripts/snipping.sh" state >/dev/null 2>&1 || true ;;
     notifs)     "$HOME/.config/eww/scripts/notify.sh" refresh >/dev/null 2>&1 || true ;;
@@ -233,25 +256,24 @@ refresh_popup() {
 
 open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
-  local pos
-  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN"
+  local pos origin_x
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN"
   if [[ "$name" != "launcher" ]]; then
     leave_launcher_submap
   fi
   close_from_snapshot "$active" "$target" 0 1
   set_open_flag "$name"
-  pos=$(calc_popup_pos "$name")
-  eww update bar_expanded=true active_popup="$name" popup_revealed="" popup_fold=0 "${extra_vars[@]}" >/dev/null 2>&1 || true
+  read -r pos origin_x < <(calc_popup_pos "$name")
+  eww_cmd update bar_expanded=true active_popup="$name" popup_revealed="" popup_fold=0 popup_origin_x="$origin_x" "${extra_vars[@]}"
   if ! grep -q "^popup_backdrop:" <<< "$active"; then
-    eww open popup_backdrop >/dev/null 2>&1 || true
+    eww_cmd open popup_backdrop
   fi
-  eww open "$target" --anchor "top left" --pos "$pos" >/dev/null 2>&1 || true
+  eww_cmd open "$target" --anchor "top left" --pos "$pos"
   if [[ "$name" == "launcher" ]]; then
     enter_launcher_submap
   else
-    # Unroll outer carpet immediately with fold 1, then cascade folds 2 -> 3 -> 4
-    eww update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || true
-    run_fold_cascade
+    # Paint frame 0 collapsed at the exact clicked button, then unroll carpet & cascade folds
+    run_fold_cascade "$name"
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
   # Launcher & Snipping HUD stay open until acted on, Esc, or backdrop clicked
@@ -267,7 +289,7 @@ case "$cmd" in
   hover-enter)
     echo 1 > "$BAR_HOVERED"
     echo "$$:$(date +%s%N)" > "$HOVER_TOKEN"
-    eww update bar_expanded=true >/dev/null 2>&1 || true
+    eww_cmd update bar_expanded=true
     ;;
   hover-leave)
     rm -f "$BAR_HOVERED"
@@ -277,9 +299,9 @@ case "$cmd" in
       exec 8>&-
       sleep 0.42
       if [[ -r "$HOVER_TOKEN" && "$(< "$HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
-        ap=$(eww get active_popup 2>/dev/null || echo "")
+        ap=$(eww_query get active_popup)
         if [[ -z "$ap" ]]; then
-          eww update bar_expanded=false >/dev/null 2>&1 || true
+          eww_cmd update bar_expanded=false
         fi
       fi
     ) </dev/null >/dev/null 2>&1 &
@@ -310,7 +332,7 @@ case "$cmd" in
       sleep 0.08
       with_lock
       if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" ]]; then
-        active=$(eww active-windows 2>/dev/null || true)
+        active=$(eww_query active-windows)
         if ! grep -q "^popup_media:" <<< "$active"; then
           open_target_fast "$active" "media" "popup_media"
         fi
@@ -326,7 +348,7 @@ case "$cmd" in
       sleep "$MEDIA_HOVER_CLOSE_SEC"
       with_lock
       if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
-        active=$(eww active-windows 2>/dev/null || true)
+        active=$(eww_query active-windows)
         if grep -q "^popup_media:" <<< "$active"; then
           rm -f "$POPUP_TOKEN"
           close_all_now "$active"
@@ -338,7 +360,7 @@ case "$cmd" in
     name="${2:-}"
     target="popup_${name}"
     with_lock
-    active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
+    active=$(eww_query active-windows)
     if grep -q "^${target}:" <<< "$active"; then
       rm -f "$MEDIA_HOVER_TOKEN"
       [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
@@ -382,27 +404,28 @@ case "$cmd" in
     fi
 
     printf '%s %s %s %s\n' "$dir" 0 "$now_ms" $(( now_ms + CLIP_COOLDOWN_MS )) > "$CLIP_SCROLL_STATE"
-    active=$(eww active-windows 2>/dev/null || true)
+    active=$(eww_query active-windows)
     is_open=0
     grep -q "^popup_clipboard:" <<< "$active" && is_open=1
-    tab=$(eww get clip_tab 2>/dev/null || echo "image")
+    tab=$(eww_query get clip_tab)
+    [[ -z "$tab" ]] && tab="image"
     if [[ "$dir" == "up" ]]; then
       if (( is_open == 0 )); then
         open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
       elif [[ "$tab" == "image" ]]; then
-        eww update clip_tab="text" >/dev/null 2>&1 || true
+        eww_cmd update clip_tab="text"
         schedule_popup_close
       elif [[ "$tab" == "text" ]]; then
-        eww update clip_tab="file" >/dev/null 2>&1 || true
+        eww_cmd update clip_tab="file"
         schedule_popup_close
       fi
     else
       if (( is_open == 1 )); then
         if [[ "$tab" == "file" ]]; then
-          eww update clip_tab="text" >/dev/null 2>&1 || true
+          eww_cmd update clip_tab="text"
           schedule_popup_close
         elif [[ "$tab" == "text" ]]; then
-          eww update clip_tab="image" >/dev/null 2>&1 || true
+          eww_cmd update clip_tab="image"
           schedule_popup_close
         else
           rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
@@ -422,15 +445,16 @@ case "$cmd" in
       exit 0
     fi
     echo "$now_ms" > "$STEP_CD"
-    active=$(eww active-windows 2>/dev/null || true)
+    active=$(eww_query active-windows)
     if ! grep -q "^popup_clipboard:" <<< "$active"; then
       open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
     else
-      tab=$(eww get clip_tab 2>/dev/null || echo "image")
+      tab=$(eww_query get clip_tab)
+      [[ -z "$tab" ]] && tab="image"
       case "$tab" in
-        image) eww update clip_tab="text" >/dev/null 2>&1 || true ;;
-        text)  eww update clip_tab="file" >/dev/null 2>&1 || true ;;
-        *)     eww update clip_tab="image" >/dev/null 2>&1 || true ;;
+        image) eww_cmd update clip_tab="text" ;;
+        text)  eww_cmd update clip_tab="file" ;;
+        *)     eww_cmd update clip_tab="image" ;;
       esac
       schedule_popup_close
     fi
@@ -438,11 +462,11 @@ case "$cmd" in
   powermenu)
     tab="${2:-session}"
     with_lock
-    active=$(timeout 0.6 eww active-windows 2>/dev/null || true)
+    active=$(eww_query active-windows)
     if grep -q "^powermenu:" <<< "$active"; then
       retract_and_close_async
     else
-      rm -f "$POPUP_HOVERED" "$FOLD_TOKEN"
+      rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN"
       leave_launcher_submap
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
@@ -451,8 +475,7 @@ case "$cmd" in
         eww_cmd open popup_backdrop
       fi
       eww_cmd open powermenu
-      eww_cmd update popup_revealed="powermenu" popup_fold=1
-      run_fold_cascade
+      run_fold_cascade "powermenu"
       # Load theme/wallpaper thumbnails asynchronously so the lock is never held
       ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
       schedule_popup_close
@@ -460,20 +483,20 @@ case "$cmd" in
     ;;
   toggle-bar)
     with_lock
-    active=$(eww active-windows 2>/dev/null || true)
+    active=$(eww_query active-windows)
     if grep -q "^top_bar:" <<< "$active"; then
-      rm -f "$POPUP_TOKEN" "$POPUP_HOVERED" "$BAR_HOVERED"
+      rm -f "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$BAR_HOVERED"
       clear_open_flags
       close_from_snapshot "$active" "" 1 1
-      eww close top_bar >/dev/null 2>&1 || true
+      eww_cmd close top_bar
     else
-      eww open top_bar >/dev/null 2>&1 || true
+      eww_cmd open top_bar
     fi
     ;;
   close-all)
     # Emergency & backdrop dismiss: ALWAYS reset submap and tokens before lock,
     # never sleep while holding the lock, and never silently drop on lock contention.
-    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
+    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED"
     leave_launcher_submap
     force_lock
     close_all_now ""

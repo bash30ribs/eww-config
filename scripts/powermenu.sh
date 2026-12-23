@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+EWW_CFG="${EWW_CFG:-$HOME/.config/eww}"
 THEMES_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/themes"
 THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/eww/thumbs"
+
+eww_cmd() {
+  timeout 1.5 eww --config "$EWW_CFG" --no-daemonize "$@" >/dev/null 2>&1 || true
+}
 
 list_themes() {
   python3 - "$THEMES_DIR" "$THUMB_DIR" <<'PY'
@@ -139,11 +144,15 @@ case "$cmd" in
   wallpapers) list_wallpapers ;;
   tab)
     tab="${2:-session}"
-    eww update pm_tab="$tab" >/dev/null 2>&1 || true
+    eww_cmd update pm_tab="$tab"
     if [[ "$tab" == "themes" ]]; then
-      eww update pm_themes="$(list_themes)" >/dev/null 2>&1 || true
+      res="$(list_themes 2>/dev/null || echo '[]')"
+      [[ -z "$res" ]] && res="[]"
+      eww_cmd update pm_themes="$res"
     elif [[ "$tab" == "wallpapers" ]]; then
-      eww update pm_wallpapers="$(list_wallpapers)" >/dev/null 2>&1 || true
+      res="$(list_wallpapers 2>/dev/null || echo '[]')"
+      [[ -z "$res" ]] && res="[]"
+      eww_cmd update pm_wallpapers="$res"
     fi
     ;;
   apply-theme)

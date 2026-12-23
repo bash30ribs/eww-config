@@ -11,6 +11,7 @@
 (defvar active_popup "")
 (defvar popup_revealed "")
 (defvar popup_fold 0)
+(defvar popup_origin_x 130)
 (defvar pm_tab "session")
 (defvar clip_tab "image")
 (defvar clip_query "")

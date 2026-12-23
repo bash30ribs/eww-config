@@ -27,6 +27,9 @@ HIST_FILE = os.path.expanduser("~/.local/state/eww/launcher-recent.json")
 STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 MODE_FILE = os.path.join(STATE_DIR, "eww-launcher-mode")
 QUERY_FILE = os.path.join(STATE_DIR, "eww-launcher-query")
+SEL_FILE = os.path.join(STATE_DIR, "eww-launcher-sel")
+ITEMS_CACHE = os.path.join(STATE_DIR, "eww-launcher-items.json")
+MODE_ORDER = ["apps", "windows", "calc", "cmd"]
 
 APP_DIRS = [
     os.path.expanduser("~/.local/share/applications"),
@@ -420,13 +423,38 @@ def build_results(mode, query):
     return eff_mode, [r for _, r in results[:12]]
 
 
-def push(mode=None, query=None, update_query=False):
+def annotate_selection(items, sel):
+    if not items:
+        return 0, []
+    sel = max(0, min(int(sel), len(items) - 1))
+    out = []
+    for i, it in enumerate(items):
+        d = dict(it)
+        d["idx"] = i
+        d["selected"] = (i == sel)
+        out.append(d)
+    return sel, out
+
+
+def save_items_cache(mode, eff_mode, query, sel, items):
+    try:
+        with open(SEL_FILE, "w", encoding="utf-8") as f:
+            f.write(str(sel))
+        with open(ITEMS_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"mode": mode, "eff_mode": eff_mode, "query": query, "sel": sel, "items": items}, f)
+    except Exception:
+        pass
+
+
+def push(mode=None, query=None, update_query=False, sel=0):
     if mode is None:
         mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
     if query is None:
         query = read_file_str(QUERY_FILE, "")
-    eff_mode, items = build_results(mode, query)
-    payload = json.dumps({"mode": eff_mode, "count": len(items), "items": items})
+    eff_mode, raw_items = build_results(mode, query)
+    sel, items = annotate_selection(raw_items, sel)
+    save_items_cache(mode, eff_mode, query, sel, items)
+    payload = json.dumps({"mode": eff_mode, "count": len(items), "sel": sel, "items": items})
     args = ["eww", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
     if update_query:
         args.append(f"launcher_query={query}")
@@ -436,7 +464,31 @@ def push(mode=None, query=None, update_query=False):
     )
 
 
+def move_sel(delta):
+    try:
+        cached = json.load(open(ITEMS_CACHE, encoding="utf-8"))
+        items = cached.get("items") or []
+        if not items:
+            return
+        cur = int(cached.get("sel", 0))
+        sel = (cur + delta) % len(items)
+        mode = cached.get("mode", "apps")
+        eff_mode = cached.get("eff_mode", mode)
+        query = cached.get("query", "")
+        sel, new_items = annotate_selection(items, sel)
+        save_items_cache(mode, eff_mode, query, sel, new_items)
+        payload = json.dumps({"mode": eff_mode, "count": len(new_items), "sel": sel, "items": new_items})
+        subprocess.run(
+            ["eww", "update", f"launcher_data={payload}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        pass
+
+
 def exec_item(item_id):
+    # Free keyboard submap immediately before launching anything
+    subprocess.run(["hyprctl", "dispatch", 'hl.dsp.submap("reset")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
     osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
     subprocess.run([popup_sh, "close-all"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -488,22 +540,42 @@ def main():
             f.write("apps")
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write("")
-        push("apps", "", update_query=True)
+        push("apps", "", update_query=True, sel=0)
     elif cmd == "mode":
         m = sys.argv[2] if len(sys.argv) > 2 else "apps"
-        if m not in ("apps", "windows", "calc", "cmd"):
+        if m not in MODE_ORDER:
             m = "apps"
         with open(MODE_FILE, "w", encoding="utf-8") as f:
             f.write(m)
-        push(m, None)
+        push(m, None, sel=0)
+    elif cmd in ("cycle-mode", "cycle-mode-prev"):
+        cur = read_file_str(MODE_FILE, "apps").strip() or "apps"
+        idx = MODE_ORDER.index(cur) if cur in MODE_ORDER else 0
+        delta = 1 if cmd == "cycle-mode" else -1
+        m = MODE_ORDER[(idx + delta) % len(MODE_ORDER)]
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            f.write(m)
+        push(m, None, sel=0)
+    elif cmd == "move":
+        direction = sys.argv[2] if len(sys.argv) > 2 else "down"
+        move_sel(1 if direction == "down" else -1)
     elif cmd == "search":
         q = " ".join(sys.argv[2:])
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write(q)
-        push(None, q)
+        push(None, q, sel=0)
     elif cmd == "accept":
         q = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else read_file_str(QUERY_FILE, "")
         mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
+        # Use cached selection if query matches; otherwise launch top match immediately
+        try:
+            cached = json.load(open(ITEMS_CACHE, encoding="utf-8"))
+            if cached.get("query") == q and cached.get("mode") == mode and cached.get("items"):
+                sel = max(0, min(int(cached.get("sel", 0)), len(cached["items"]) - 1))
+                exec_item(cached["items"][sel]["id"])
+                return
+        except Exception:
+            pass
         _, items = build_results(mode, q)
         if items:
             exec_item(items[0]["id"])

@@ -12,5 +12,6 @@
   :namespace "eww-backdrop"
   (eventbox
     :class "popup-backdrop"
+    :timeout "2s"
     :onclick "~/.config/eww/scripts/popup.sh close-all"
     (box)))

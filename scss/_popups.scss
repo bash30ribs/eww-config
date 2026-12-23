@@ -4,6 +4,15 @@
   background-color: rgba(0, 0, 0, 0.01);
 }
 
+.popup-origin-tip {
+  min-width: 32px;
+  min-height: 3px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.55);
+  margin-top: 2px;
+  margin-bottom: 3px;
+}
+
 .popup-card {
   background-color: $bg-popup;
   color: $fg-primary;
@@ -11,7 +20,7 @@
   border-top-color: rgba(255, 255, 255, 0.24);
   border-radius: 14px;
   padding: 14px;
-  margin-top: 6px;
+  margin-top: 0px;
 }
 
 .fold-band {
@@ -788,15 +797,9 @@
 
 .launcher-search-row {
   background-color: $bg-surface;
-  border: 1px solid $hairline;
+  border: 1px solid rgba(255, 255, 255, 0.20);
   border-radius: 12px;
-  padding: 6px 8px 6px 12px;
-}
-
-.launcher-search-icon {
-  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
-  font-size: 16px;
-  color: $fg-secondary;
+  padding: 7px 14px;
 }
 
 .launcher-input {
@@ -815,11 +818,17 @@
   padding: 8px 10px;
   border-radius: 10px;
   background-color: transparent;
-  transition: background-color 120ms ease;
+  border: 1px solid transparent;
+  transition: background-color 110ms ease, border-color 110ms ease;
 
   &:hover,
   &:focus {
     background-color: $bg-surface-hover;
+  }
+
+  &.selected {
+    background-color: $bg-active-soft;
+    border-color: rgba(255, 255, 255, 0.22);
   }
 }
 

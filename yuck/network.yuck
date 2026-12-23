@@ -76,4 +76,6 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration "260ms"
-      (network_popup))))
+      (box :orientation "v" :space-evenly false
+        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (network_popup)))))
