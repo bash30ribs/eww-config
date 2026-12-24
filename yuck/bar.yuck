@@ -6,7 +6,6 @@
 (defwidget bar_workspaces []
   (eventbox
     :valign "center"
-    :onscroll "~/.config/eww/scripts/workspaces.sh switch $([ '{}' = 'up' ] && echo prev || echo next)"
     (box :class "ws-row" :orientation "h" :space-evenly false :spacing 9 :valign "center"
       (for ws in workspaces
         (button
@@ -19,7 +18,7 @@
 ;; Borderless Now Playing slot — 18×18 album art + song name with progressive glow sweep
 ;; - Left-click art = play/pause · Left-click title = toggle popup
 ;; - Middle-click = play/pause · Right-click = next
-;; - Scroll up = next · Scroll down = previous · Hover = preview popup (1.3s close)
+;; - Hover = preview popup (1.3s close)
 ;; - 6s pause grace before hiding
 (defwidget bar_media_pill []
   (eventbox
@@ -28,7 +27,6 @@
     :cursor "pointer"
     :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
-    :onscroll "~/.config/eww/scripts/media.sh $([ '{}' = 'up' ] && echo next || echo prev)"
     :onclick "~/.config/eww/scripts/popup.sh toggle media"
     :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
     :onrightclick "~/.config/eww/scripts/media.sh next"
@@ -42,6 +40,24 @@
           :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
           (label :class "bar-media-art-fallback" :visible {media.art == ""} :text "󰝚")))
       (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
+        :halign "start" :valign "center" :show-truncated false
+        :markup {media.title_markup}))))
+
+;; Compact song view for the collapsed notch (progressively colored title + mini art)
+(defwidget bar_notch_song []
+  (eventbox
+    :valign "center"
+    :halign "center"
+    :cursor "pointer"
+    :onclick "~/.config/eww/scripts/popup.sh toggle media"
+    :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
+    :onrightclick "~/.config/eww/scripts/media.sh next"
+    :timeout "1s"
+    (box :class "bar-notch-song" :orientation "h" :space-evenly false :spacing 7 :valign "center" :halign "center"
+      (box :class "bar-media-art"
+        :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
+        (label :class "bar-media-art-fallback" :visible {media.art == ""} :text {media.app_glyph}))
+      (label :class "bar-media-text playing"
         :halign "start" :valign "center" :show-truncated false
         :markup {media.title_markup}))))
 
@@ -87,62 +103,51 @@
       (label :class "bar-icon" :valign "center" :show-truncated false :text {network.icon}))
 
     ;; Audio (slashed speaker + dimmed % when muted)
-    (eventbox
-      :valign "center"
-      :timeout "1s"
-      :onscroll "~/.config/eww/scripts/osd.sh volume $([ '{}' = 'up' ] && echo raise || echo lower) 5"
-      (button
-        :valign "center"
-        :class {audio.muted ? "bar-btn dim muted" : "bar-btn on"}
-        :timeout "1s"
-        :tooltip "Volume (Scroll to adjust · Right-click mute)"
-        :onclick "~/.config/eww/scripts/popup.sh toggle audio"
-        :onrightclick "~/.config/eww/scripts/audio.sh mute"
-        (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
-          (label :class "bar-icon" :valign "center" :show-truncated false :text {audio.icon})
-          (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%"))))
-
-    ;; Display
-    (eventbox
-      :valign "center"
-      :timeout "1s"
-      :onscroll "~/.config/eww/scripts/osd.sh brightness $([ '{}' = 'up' ] && echo raise || echo lower) 5"
-      (button
-        :valign "center"
-        :class {active_popup == "brightness" ? "bar-btn on" : "bar-btn"}
-        :timeout "1s"
-        :tooltip "Display: ${brightness.pct}% · ${brightness.hz}Hz (Scroll to adjust)"
-        :onclick "~/.config/eww/scripts/popup.sh toggle brightness"
-        (label :class "bar-icon" :valign "center" :show-truncated false :text "󰍹")))
-
-    ;; Battery (with subtle low / critical / charging accents)
     (button
       :valign "center"
-      :class {battery.level == "crit" ? "bar-btn bat-crit" : (battery.level == "low" ? "bar-btn bat-low" : (battery.level == "charging" ? "bar-btn bat-chg" : (active_popup == "battery" ? "bar-btn on" : "bar-btn")))}
+      :class {audio.muted ? "bar-btn dim muted" : "bar-btn on"}
       :timeout "1s"
-      :tooltip "Battery: ${battery.pct}% (${battery.status})"
-      :onclick "~/.config/eww/scripts/popup.sh toggle battery"
+      :tooltip "Volume (Right-click mute)"
+      :onclick "~/.config/eww/scripts/popup.sh toggle audio"
+      :onrightclick "~/.config/eww/scripts/audio.sh mute"
       (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
-        (label :class "bar-num" :valign "center" :show-truncated false :text "${battery.pct}%")
-        (label :class "bar-icon-sm bat-bolt" :valign "center" :show-truncated false :visible {battery.charging} :text "󱐋")
-        (label :class "bar-icon-sm" :valign "center" :show-truncated false :visible {!battery.charging && battery.pct <= 20} :text "󰁺")))
+        (label :class "bar-icon" :valign "center" :show-truncated false :text {audio.icon})
+        (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%")))
 
-    ;; System / Control Center (right-click = Turbo toggle, scroll = cycle profiles)
-    (eventbox
+    ;; Display
+    (button
       :valign "center"
-      :onscroll "~/.config/eww/scripts/sysinfo.sh cycle-profile $([ '{}' = 'up' ] && echo next || echo prev)"
-      (button
-        :valign "center"
-        :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
-        :timeout "1s"
-        :tooltip "System Controls (Right-click Turbo · Scroll profile)"
-        :onclick "~/.config/eww/scripts/popup.sh toggle cc"
-        :onrightclick "~/.config/eww/scripts/sysinfo.sh toggle-turbo"
-        (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
-          (label :class "bar-icon" :valign "center" :show-truncated false :text "󰓅")
-          (label :class "bar-num" :valign "center" :show-truncated false :text "${sysinfo.cpu}%")
-          (label :class "bar-icon-sm bar-ka-dot" :valign "center" :show-truncated false :visible {sysinfo.keep_awake} :text "󰅶")
-          (label :class "bar-icon-sm bar-dnd-dot" :valign "center" :show-truncated false :visible {sysinfo.dnd} :text "󰂛"))))))
+      :class {active_popup == "brightness" ? "bar-btn on" : "bar-btn"}
+      :timeout "1s"
+      :tooltip "Display: ${brightness.pct}% · ${brightness.hz}Hz"
+      :onclick "~/.config/eww/scripts/popup.sh toggle brightness"
+      (label :class "bar-icon" :valign "center" :show-truncated false :text "󰍹"))
+
+    ;; Battery (with subtle low / critical / charging / AC-hold states)
+    (button
+      :valign "center"
+      :class {battery.level == "crit" ? "bar-btn bat-crit" : (battery.level == "low" ? "bar-btn bat-low" : (battery.level == "charging" ? "bar-btn bat-chg" : (battery.level == "plugged" ? "bar-btn bat-plugged" : (active_popup == "battery" ? "bar-btn on" : "bar-btn"))))}
+      :timeout "1s"
+      :tooltip "Battery: ${battery.pct}% (${battery.status_label})"
+      :onclick "~/.config/eww/scripts/popup.sh toggle battery"
+      (box :orientation "h" :space-evenly false :spacing 4 :valign "center"
+        (label :class "bar-icon-sm bat-bolt" :valign "center" :show-truncated false :visible {battery.charging} :text "󱐋")
+        (label :class "bar-icon-sm" :valign "center" :show-truncated false :visible {!battery.charging} :text {battery.icon})
+        (label :class "bar-num" :valign "center" :show-truncated false :text "${battery.pct}%")))
+
+    ;; System / Control Center (right-click = Turbo toggle)
+    (button
+      :valign "center"
+      :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
+      :timeout "1s"
+      :tooltip "System Controls (Right-click Turbo)"
+      :onclick "~/.config/eww/scripts/popup.sh toggle cc"
+      :onrightclick "~/.config/eww/scripts/sysinfo.sh toggle-turbo"
+      (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
+        (label :class "bar-icon" :valign "center" :show-truncated false :text "󰓅")
+        (label :class "bar-num" :valign "center" :show-truncated false :text "${sysinfo.cpu}%")
+        (label :class "bar-icon-sm bar-ka-dot" :valign "center" :show-truncated false :visible {sysinfo.keep_awake} :text "󰅶")
+        (label :class "bar-icon-sm bar-dnd-dot" :valign "center" :show-truncated false :visible {sysinfo.dnd} :text "󰂛")))))
 
 (defwidget bar_notif []
   (eventbox
@@ -173,17 +178,27 @@
           :duration "0ms"
           :valign "center"
           (bar_left))
-        (revealer
-          :reveal {!notif.clock_hidden && !notif.active}
-          :transition "slideleft"
-          :duration "160ms"
+        ;; Collapsed notch: strictly EITHER Time OR Song (never both at once).
+        ;; While playing, media.sh alternates ~10s Song (accent-colored sweep) <-> ~3s Time.
+        (box
+          :visible {!notif.clock_hidden && !notif.active && !bar_expanded}
           :valign "center"
-          (revealer
-            :reveal {!notif.clock_hidden && !notif.active}
+          :halign "center"
+          (stack
+            :selected {media.notch_show_song ? 1 : 0}
             :transition "crossfade"
-            :duration "150ms"
+            :same-size false
             :valign "center"
-            (bar_clock)))
+            :halign "center"
+            (bar_clock)
+            (bar_notch_song)))
+        ;; Expanded notch: always show center clock alongside workspaces/media pill + controls
+        (revealer
+          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
+          :transition "none"
+          :duration "0ms"
+          :valign "center"
+          (bar_clock))
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
           :transition "none"

@@ -12,11 +12,13 @@
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
             (label :class "card-title" :halign "start" :text "Wi-Fi")
-            (label :class "card-sub" :halign "start" :text {network.connected ? "${network.ssid} · ${network.ip}" : (network.enabled ? "Not connected" : "Off")}))
+            (label :class "card-sub" :halign "start" :limit-width 30
+              :text {wifi_connecting != "" ? "Connecting to ${wifi_connecting}…" : network.sub}))
           (box)
           (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
             (button :class {net_scanning ? "scan-progress-pill" : "nav-btn"} :visible {network.enabled}
               :active {!net_scanning}
+              :tooltip "Rescan Wi-Fi networks"
               :onclick "~/.config/eww/scripts/network.sh scan &"
               (box :orientation "v" :space-evenly false :valign "center"
                 (label :visible {!net_scanning} :text "󰑐")
@@ -27,17 +29,35 @@
               :onclick "~/.config/eww/scripts/network.sh toggle &"
               (label :text {network.enabled ? "On" : "Off"}))))))
 
-    ;; Fold 2: Password + DNS Switcher
-    (revealer :reveal {popup_fold >= 2 && (wifi_selected != "" || network.enabled)} :transition "slidedown" :duration "150ms"
+    ;; Fold 2: Password Prompt / Error Banner + DNS Switcher
+    (revealer :reveal {popup_fold >= 2 && (wifi_selected != "" || wifi_error != "" || network.enabled)} :transition "slidedown" :duration "150ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
-        (box :orientation "h" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
-          (input :class "mono-input" :hexpand true :password true
-            :value wifi_pass
-            :onchange "eww --config ~/.config/eww --no-daemonize update wifi_pass='{}'"
-            :onaccept "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '{}' & eww --config ~/.config/eww --no-daemonize update wifi_selected='' wifi_pass=''")
-          (button :class "pill-btn active"
-            :onclick "~/.config/eww/scripts/network.sh connect '${wifi_selected}' '${wifi_pass}' & eww --config ~/.config/eww --no-daemonize update wifi_selected='' wifi_pass=''"
-            "Join"))
+        ;; Password Card (only for unsaved secured networks or credential update on failure)
+        (box :class "net-pw-card" :orientation "v" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
+          (centerbox :orientation "h"
+            (label :class "net-pw-title" :halign "start" :limit-width 28
+              :text {wifi_update ? "New password · ${wifi_selected}" : "Password · ${wifi_selected}"})
+            (box)
+            (button :class "clip-act" :tooltip "Cancel"
+              :onclick "~/.config/eww/scripts/network.sh cancel-pw &" "󰅖"))
+          (label :class "net-error" :halign "start" :visible {wifi_error != ""} :text wifi_error)
+          (box :orientation "h" :space-evenly false :spacing 6
+            (input :class "mono-input" :hexpand true :password true
+              :value wifi_pass
+              :onchange "eww --config ~/.config/eww --no-daemonize update wifi_pass='{}'"
+              :onaccept "~/.config/eww/scripts/network.sh submit-pw &")
+            (button :class "pill-btn active"
+              :onclick "~/.config/eww/scripts/network.sh submit-pw &"
+              (label :text {wifi_update ? "Save" : "Join"}))))
+
+        ;; Standalone error banner (e.g. timeout, out of range)
+        (box :class "net-error-banner" :orientation "h" :space-evenly false :spacing 6
+             :visible {wifi_error != "" && wifi_selected == ""}
+          (label :class "net-error" :hexpand true :halign "start" :text wifi_error)
+          (button :class "clip-act" :tooltip "Dismiss"
+            :onclick "eww --config ~/.config/eww --no-daemonize update wifi_error=''" "󰅖"))
+
+        ;; DNS Segmented Control
         (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :visible {network.enabled}
           (button :class {network.dns == "DHCP" ? "seg-btn active" : "seg-btn"} :timeout "2s"
             :onclick "~/.config/eww/scripts/network.sh dns DHCP &" "DHCP")
@@ -46,29 +66,86 @@
           (button :class {network.dns == "Google" ? "seg-btn active" : "seg-btn"} :timeout "2s"
             :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))))
 
-    ;; Fold 3: Divider + Networks Scroll List
-    (revealer :reveal {popup_fold >= 3 && network.enabled} :transition "slidedown" :duration "170ms"
-      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
+    ;; Fold 3: Divider + Known / Available / Previously Connected Lists
+    (revealer :reveal {popup_fold >= 3 && (network.enabled || network.offline_count > 0)} :transition "slidedown" :duration "170ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8 :style "padding-top: 10px;"
         (box :class "divider")
-        (scroll :vscroll true :hscroll false :class "popup-scroll"
-          (box :orientation "v" :space-evenly false :spacing 4
-            (for net in {network.networks}
-              (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 6
-                (button :class "clip-row-main" :hexpand true
-                  :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.ssid}' &" : "eww --config ~/.config/eww --no-daemonize update wifi_selected='${net.ssid}' wifi_pass=''"}
-                  (centerbox :orientation "h"
-                    (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
-                      (label :class "row-dot" :text {net.active ? "●" : "○"})
-                      (label :limit-width 18 :text {net.ssid})
-                      (label :class "row-lock" :visible {net.secured} :text "󰌾"))
-                    (box)
-                    (label :class "meta-text" :halign "end" :text "${net.signal}%")))
-                (button :class "clip-act" :visible {net.active} :tooltip "Forget network"
-                  :onclick "~/.config/eww/scripts/network.sh forget '${net.ssid}' &" "󰅖")))))))))
+
+        ;; 1. Known Networks (saved & currently in range — connects directly with NO password prompt)
+        (box :orientation "v" :space-evenly false :spacing 4 :visible {network.enabled && network.known_count > 0}
+          (label :class "section-label" :halign "start" :text "KNOWN NETWORKS")
+          (for net in {network.known_networks}
+            (box :class {net.active ? "list-row active" : "list-row"} :orientation "h" :space-evenly false :spacing 4
+              (button :class "clip-row-main" :hexpand true
+                :tooltip {net.active ? "Click to disconnect" : "Saved network — click to connect"}
+                :onclick {net.active ? "~/.config/eww/scripts/network.sh disconnect '${net.uuid}' &" : "~/.config/eww/scripts/network.sh connect-uuid '${net.uuid}' &"}
+                (centerbox :orientation "h"
+                  (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
+                    (label :class "net-wifi-icon"
+                      :text {net.signal >= 75 ? "󰤨" : (net.signal >= 50 ? "󰤥" : (net.signal >= 25 ? "󰤢" : "󰤟"))})
+                    (box :orientation "v" :space-evenly false :valign "center"
+                      (box :orientation "h" :space-evenly false :spacing 5
+                        (label :limit-width 15 :halign "start" :text {net.ssid})
+                        (label :class "net-band" :visible {net.band != ""} :text {net.band}))
+                      (label :class {wifi_connecting == net.ssid ? "net-connecting" : "net-row-sub"} :halign "start"
+                        :text {wifi_connecting == net.ssid ? "Connecting…" : (net.active ? "Connected" : "Saved")})))
+                  (box)
+                  (box :orientation "h" :space-evenly false :spacing 5 :halign "end" :valign "center"
+                    (label :class "row-lock" :visible {net.secured} :text "󰌾")
+                    (label :class "meta-text" :text "${net.signal}%"))))
+              (button :class "clip-act" :tooltip "Forget network"
+                :onclick "~/.config/eww/scripts/network.sh forget '${net.uuid}' &" "󰅖"))))
+
+        ;; 2. Available Networks (unsaved & in range)
+        (box :orientation "v" :space-evenly false :spacing 4 :visible {network.enabled && network.other_count > 0}
+          (centerbox :orientation "h"
+            (label :class "section-label" :halign "start" :text "AVAILABLE (${network.other_count})")
+            (box)
+            (label :class "meta-text" :halign "end" :visible net_scanning :text "Scanning…"))
+          (scroll :vscroll true :hscroll false :class "net-scroll-other"
+                  :style "min-height: ${network.other_count > 3 ? 118 : network.other_count * 38}px;"
+            (box :orientation "v" :space-evenly false :spacing 3
+              (for net in {network.other_networks}
+                (box :class "list-row" :orientation "h" :space-evenly false :spacing 4
+                  (button :class "clip-row-main" :hexpand true
+                    :onclick "~/.config/eww/scripts/network.sh select-other '${net.idx}' &"
+                    (centerbox :orientation "h"
+                      (box :orientation "h" :space-evenly false :spacing 7 :halign "start"
+                        (label :class "net-wifi-icon"
+                          :text {net.signal >= 75 ? "󰤨" : (net.signal >= 50 ? "󰤥" : (net.signal >= 25 ? "󰤢" : "󰤟"))})
+                        (label :limit-width 16 :text {net.ssid})
+                        (label :class "net-band" :visible {net.band != ""} :text {net.band}))
+                      (box)
+                      (box :orientation "h" :space-evenly false :spacing 5 :halign "end" :valign "center"
+                        (label :class "row-lock" :visible {net.secured} :text "󰌾")
+                        (label :class "meta-text" :text "${net.signal}%")))))))))
+
+        ;; 3. Previously Connected (saved profiles currently out of range)
+        (box :orientation "v" :space-evenly false :spacing 4 :visible {network.offline_count > 0}
+          (button :class "net-section-btn"
+            :onclick "~/.config/eww/scripts/network.sh toggle-offline &"
+            (centerbox :orientation "h"
+              (label :class "section-label" :halign "start" :text "PREVIOUSLY CONNECTED (${network.offline_count})")
+              (box)
+              (label :class "net-chev" :halign "end" :text {wifi_offline_open ? "󰅃" : "󰅀"})))
+          (revealer :reveal wifi_offline_open :transition "slidedown" :duration "140ms"
+            (scroll :vscroll true :hscroll false :class "net-scroll-offline"
+                    :style "min-height: ${network.offline_count > 3 ? 124 : network.offline_count * 40}px;"
+              (box :orientation "v" :space-evenly false :spacing 2
+                (for net in {network.offline_networks}
+                  (box :class "net-offline-row" :orientation "h" :space-evenly false :spacing 6
+                    (box :orientation "h" :space-evenly false :spacing 7 :hexpand true
+                      (label :class "net-wifi-icon-dim" :valign "center" :text "󰤫")
+                      (box :orientation "v" :space-evenly false :valign "center"
+                        (label :class "net-offline-ssid" :halign "start" :limit-width 19 :text {net.ssid})
+                        (label :class "net-offline-meta" :halign "start" :text "Out of range · ${net.last_seen}")))
+                    (label :class "row-lock" :visible {net.secured} :valign "center" :text "󰌾")
+                    (button :class "clip-act" :tooltip "Forget saved network" :valign "center"
+                      :onclick "~/.config/eww/scripts/network.sh forget '${net.uuid}' &" "󰅖")))))))))))
 
 (defwindow popup_network
   :monitor 0
-  :geometry (geometry :x "0px" :y "8px" :width "292px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "8px" :width "324px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-popup"

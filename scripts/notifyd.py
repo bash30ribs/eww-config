@@ -199,6 +199,10 @@ def pick_icon(app_name, summary, urgency):
     if urgency == 2:
         return "󰀦"
     hay = f"{app_name} {summary}".lower()
+    if "discharging" in hay:
+        return "󰁾"
+    if "charging" in hay and "not charging" not in hay:
+        return "󱐋"
     for key, glyph in APP_ICONS:
         if key in hay:
             return glyph

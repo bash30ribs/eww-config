@@ -105,7 +105,7 @@ close_all_now() {
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
@@ -156,7 +156,7 @@ popup_width() {
     calendar)   echo 532 ;;
     cc)         echo 308 ;;
     media)      echo 318 ;;
-    network)    echo 292 ;;
+    network)    echo 324 ;;
     notifs)     echo 360 ;;
     clipboard)  echo 704 ;;
     snip)       echo 344 ;;
@@ -474,7 +474,7 @@ case "$cmd" in
       leave_launcher_submap
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
-      eww_cmd update active_popup="" popup_revealed="" popup_fold=0 pm_tab="$tab"
+      eww_cmd update active_popup="" popup_revealed="" popup_fold=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false pm_tab="$tab"
       # Clear stale items when opening to a different tab or session
       prev_pm_tab=$(eww_query get pm_tab)
       if [[ "$tab" == "session" ]]; then

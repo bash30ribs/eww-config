@@ -486,6 +486,115 @@
   font-size: 11px;
 }
 
+.net-pw-card {
+  background-color: $bg-surface;
+  border: 1px solid $hairline;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.net-pw-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: $fg-secondary;
+}
+
+.net-error {
+  font-size: 10px;
+  font-weight: 500;
+  color: $accent-crit;
+}
+
+.net-error-banner {
+  background-color: rgba(242, 109, 109, 0.14);
+  border: 1px solid rgba(242, 109, 109, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.net-band {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 9px;
+  font-weight: 600;
+  color: $fg-muted;
+  background-color: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.net-section-btn {
+  padding: 2px 2px;
+  background-color: transparent;
+  border-radius: 6px;
+  transition: color 120ms ease;
+
+  &:hover .section-label {
+    color: $fg-primary;
+  }
+}
+
+.net-offline-row {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background-color: transparent;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background-color: $bg-surface;
+  }
+}
+
+.net-offline-ssid {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.net-offline-meta {
+  font-size: 10px;
+  color: $fg-muted;
+}
+
+.net-scroll-known {
+  min-height: 40px;
+}
+
+.net-scroll-other {
+  min-height: 76px;
+}
+
+.net-scroll-offline {
+  min-height: 76px;
+}
+
+.net-row-sub {
+  font-size: 10px;
+  color: $fg-muted;
+}
+
+.net-connecting {
+  font-size: 10px;
+  font-weight: 600;
+  color: $fg-primary;
+}
+
+.net-chev {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  color: $fg-muted;
+}
+
+.net-wifi-icon {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 13px;
+  color: $fg-secondary;
+}
+
+.net-wifi-icon-dim {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  color: $fg-muted;
+}
+
 // Clipboard Drawer (Screenshots / Text / Files)
 .clip-card {
   padding: 14px;

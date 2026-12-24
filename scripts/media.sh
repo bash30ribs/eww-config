@@ -25,6 +25,7 @@ EMPTY = {
     "active": False,
     "pill_active": False,
     "playing": False,
+    "notch_show_song": False,
     "status": "Stopped",
     "player": "",
     "app_glyph": "󰝚",
@@ -129,6 +130,34 @@ def fetch_art_and_accent(art_url):
 
 grace_until = 0.0
 was_playing = False
+# Alternating collapsed-notch cadence while playing:
+# show Song for 10s (with progressive accent sweep), then Time for 3s.
+NOTCH_SONG_SEC = 10.0
+NOTCH_TIME_SEC = 3.0
+NOTCH_CYCLE_SEC = NOTCH_SONG_SEC + NOTCH_TIME_SEC
+notch_cycle_start = 0.0
+last_track_key = ""
+
+def compute_notch_show_song(playing, track_key, now):
+    global notch_cycle_start, last_track_key
+    if not playing:
+        last_track_key = ""
+        notch_cycle_start = 0.0
+        return False
+    if track_key != last_track_key or notch_cycle_start <= 0.0:
+        last_track_key = track_key
+        notch_cycle_start = now
+        return True
+    phase = (now - notch_cycle_start) % NOTCH_CYCLE_SEC
+    return phase < NOTCH_SONG_SEC
+
+def next_notch_flip_delay(now):
+    if notch_cycle_start <= 0.0:
+        return 1.0
+    phase = (now - notch_cycle_start) % NOTCH_CYCLE_SEC
+    if phase < NOTCH_SONG_SEC:
+        return max(0.08, NOTCH_SONG_SEC - phase + 0.02)
+    return max(0.08, NOTCH_CYCLE_SEC - phase + 0.02)
 
 def query_state():
     global grace_until, was_playing
@@ -176,6 +205,9 @@ def query_state():
             grace_until = now + grace_sec
             was_playing = False
 
+        track_key = f"{player}|{display_title}|{clean_artist}"
+        notch_show_song = compute_notch_show_song(playing, track_key, now)
+
         popup_open = os.path.exists(open_flag)
         pill_active = playing or popup_open or (now < grace_until)
 
@@ -207,6 +239,7 @@ def query_state():
             "active": True,
             "pill_active": pill_active,
             "playing": playing,
+            "notch_show_song": notch_show_song,
             "status": status,
             "player": player,
             "app_glyph": app_glyph_for(player),
@@ -263,14 +296,12 @@ try:
     while not stop and proc.poll() is None:
         now = time.monotonic()
         popup_open = os.path.exists(open_flag)
-        # Tick every 1s only while Playing + popup_media open (or wake when 6s pause grace expires)
-        if last.get("playing") and popup_open:
-            timeout = 1.0
+        # Tick every 1s while Playing (waking right on Song<->Time flip, or when 6s pause grace expires)
+        if last.get("playing"):
+            # Refresh ~1s for smooth progressive lyric-color sweep and wake right on Song<->Time flip
+            timeout = min(1.0, next_notch_flip_delay(now))
         elif grace_until > now:
             timeout = max(0.1, grace_until - now + 0.05)
-        elif last.get("playing"):
-            # Refresh ~every 1.5s so the progressive glow sweeps smoothly across the title
-            timeout = 1.5
         else:
             timeout = 15.0
         r, _, _ = select.select([fd], [], [], timeout)

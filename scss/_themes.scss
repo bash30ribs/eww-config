@@ -11,8 +11,9 @@
 }
 
 .osd-card.theme-obsidian {
-  background-color: rgba(12, 13, 17, 0.97);
-  border-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(12, 13, 17, 0.96);
+  border: none;
+  box-shadow: none;
 }
 
 // Slate preset (cool dark blue-slate)
@@ -63,8 +64,9 @@
 }
 
 .osd-card.theme-slate {
-  background-color: rgba(14, 19, 27, 0.97);
-  border-color: rgba(186, 208, 240, 0.22);
+  background-color: rgba(14, 19, 27, 0.96);
+  border: none;
+  box-shadow: none;
   color: #eef3fb;
 }
 
@@ -113,7 +115,8 @@
 }
 
 .osd-card.theme-frost {
-  background-color: rgba(23, 25, 31, 0.97);
-  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(23, 25, 31, 0.96);
+  border: none;
+  box-shadow: none;
   color: #ffffff;
 }

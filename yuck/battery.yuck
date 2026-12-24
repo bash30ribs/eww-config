@@ -12,7 +12,7 @@
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
             (label :class "card-title" :halign "start" :text "Battery")
-            (label :class "card-sub" :halign "start" :text {battery.status}))
+            (label :class "card-sub" :halign "start" :text {battery.status_label}))
           (box)
           (label :class "big-pct" :halign "end" :valign "center" :text "${battery.pct}%"))))
 
@@ -33,7 +33,7 @@
           (box)
           (label :class "val-text" :halign "end" :text {battery.rate}))
         (centerbox :orientation "h"
-          (label :class "meta-text" :halign "start" :text {battery.charging ? "Time to full" : "Remaining"})
+          (label :class "meta-text" :halign "start" :text {battery.charging ? "Time to full" : (battery.plugged ? "Charge status" : "Remaining")})
           (box)
           (label :class "val-text" :halign "end" :text {battery.eta}))
         (centerbox :orientation "h"

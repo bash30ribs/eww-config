@@ -112,6 +112,12 @@
   }
 }
 
+.bar-notch-song {
+  background-color: transparent;
+  border: none;
+  padding: 0 4px;
+}
+
 .bar-media-art {
   min-width: 18px;
   min-height: 18px;
@@ -230,6 +236,10 @@
 
   &.bat-chg {
     color: $accent-chg;
+  }
+
+  &.bat-plugged {
+    color: rgba(255, 255, 255, 0.88);
   }
 
   &.bat-chg .bat-bolt {
