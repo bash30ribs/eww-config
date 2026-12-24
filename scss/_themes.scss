@@ -48,7 +48,9 @@
 
   .pill-btn.active,
   .cc-toggle.active,
-  .icon-toggle.active {
+  .icon-toggle.active,
+  .pm-tile.selected,
+  .pm-tile:hover {
     background-color: rgba(214, 228, 248, 0.96);
     color: #0c1118;
   }
@@ -95,6 +97,12 @@
   .list-row.active {
     background-color: rgba(255, 255, 255, 0.28);
     color: #ffffff;
+  }
+
+  .pm-tile.selected,
+  .pm-tile:hover {
+    background-color: rgba(255, 255, 255, 0.96);
+    color: #0a0b0e;
   }
 
   .divider,

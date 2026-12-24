@@ -474,14 +474,18 @@ case "$cmd" in
       leave_launcher_submap
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
-      eww_cmd update active_popup="" popup_revealed="" popup_fold=0
+      eww_cmd update active_popup="" popup_revealed="" popup_fold=0 pm_tab="$tab"
+      # Pre-populate cached theme/wallpaper items before opening so cards show immediately
+      if [[ "$tab" == "session" ]]; then
+        eww_cmd update pm_sel=0 pm_counter=""
+      fi
       if ! grep -q "^popup_backdrop:" <<< "$active"; then
         eww_cmd open popup_backdrop
       fi
       eww_cmd open powermenu
       enter_powermenu_submap
       run_fold_cascade "powermenu"
-      # Load theme/wallpaper thumbnails asynchronously so the lock is never held
+      # Refresh thumbnails asynchronously so the lock is never held
       ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
       # Keep powermenu / themes / wallpapers open until picked, toggled, or backdrop clicked
       rm -f "$POPUP_TOKEN"

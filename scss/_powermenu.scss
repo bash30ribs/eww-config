@@ -4,8 +4,8 @@
   background-color: $bg-popup;
   color: $fg-primary;
   border: 1px solid $hairline;
-  border-radius: 18px;
-  padding: 14px;
+  border-radius: 16px;
+  padding: 10px 12px;
 }
 
 .pm-tabs {
@@ -30,12 +30,12 @@
 }
 
 .pm-session {
-  padding: 14px 0 8px 0;
+  padding: 2px 0 0 0;
 }
 
 .pm-tile {
-  min-width: 82px;
-  min-height: 70px;
+  min-width: 78px;
+  min-height: 66px;
   border-radius: 14px;
   background-color: $bg-surface;
   color: $fg-primary;
@@ -47,6 +47,13 @@
     background-color: $bg-active-solid;
     color: $fg-on-white;
   }
+}
+
+.pm-tile.selected .pm-tile-icon,
+.pm-tile.selected .pm-tile-label,
+.pm-tile:hover .pm-tile-icon,
+.pm-tile:hover .pm-tile-label {
+  color: $fg-on-white;
 }
 
 .pm-tile-icon {
