@@ -5,7 +5,7 @@
 (defwidget pm_widget []
   (box :class "pm-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 10
+       :orientation "v" :space-evenly false :spacing 0
     ;; Header Tabs Bar (box avoids centerbox 1/3 squeeze when Session card is compact)
     (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
       (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
@@ -22,7 +22,7 @@
           :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers"
           (label :show-truncated false :text "󰋩  Wallpapers")))
       (box :hexpand true)
-      (label :class "meta-text" :show-truncated false :visible {pm_tab != "session" && pm_counter != ""} :text {pm_counter})
+      (label :class "meta-text" :show-truncated false :text {pm_counter})
       (button :class "pm-close-btn"
         :timeout "2s"
         :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
@@ -46,30 +46,18 @@
           (label :class "pm-tile-icon" :text "󰐥")
           (label :class "pm-tile-label" :text "Power Off"))))
 
-    ;; Themes View (5-card sliding viewport; arrow keys or scroll glide through all themes)
-    (eventbox :visible {pm_tab == "themes"}
+    ;; Media View (always visible container — empty [] on Session avoids Eww hidden-for collapse bug)
+    (eventbox
       :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
       (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
-        (for t in pm_themes
-          (button :class {t.selected ? "pm-media-card selected" : (t.active ? "pm-media-card active" : "pm-media-card")}
+        (for it in pm_items
+          (button :class {it.selected ? "pm-media-card selected" : (it.active ? "pm-media-card active" : "pm-media-card")}
             :timeout "2s"
-            :tooltip {t.name}
-            :onclick "~/.config/eww/scripts/powermenu.sh apply-theme '${t.id}'"
+            :tooltip {it.name}
+            :onclick "~/.config/eww/scripts/powermenu.sh apply-item '${it.kind}' '${it.val}'"
             (box :orientation "v" :space-evenly false :spacing 6
-              (box :class "pm-thumb" :style "background-image: url('${t.preview}');")
-              (label :class "pm-media-name" :text {t.name}))))))
-
-    ;; Wallpapers View (5-card sliding viewport; arrow keys or scroll glide through all 30 wallpapers)
-    (eventbox :visible {pm_tab == "wallpapers"}
-      :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
-      (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
-        (for w in pm_wallpapers
-          (button :class {w.selected ? "pm-media-card selected" : (w.active ? "pm-media-card active" : "pm-media-card")}
-            :timeout "2s"
-            :tooltip {w.name}
-            :onclick "~/.config/eww/scripts/powermenu.sh apply-wallpaper '${w.path}'"
-            (box :orientation "v" :space-evenly false :spacing 6
-              (box :class "pm-thumb" :style "background-image: url('${w.thumb}');"))))))))
+              (box :class "pm-thumb" :style "background-image: url('${it.thumb}');")
+              (label :class "pm-media-name" :visible {pm_tab == "themes"} :show-truncated false :text {it.name}))))))))
 
 (defwindow powermenu
   :monitor 0

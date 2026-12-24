@@ -30,6 +30,7 @@
 (defvar osd_pct -1)
 (defvar pm_themes "[]")
 (defvar pm_wallpapers "[]")
+(defvar pm_items "[]")
 (defvar launcher_mode "apps")
 (defvar launcher_query "")
 (defvar launcher_data '{"mode":"apps","count":0,"sel":0,"pos_label":"","items":[]}')

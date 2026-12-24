@@ -477,7 +477,7 @@ case "$cmd" in
       eww_cmd update active_popup="" popup_revealed="" popup_fold=0 pm_tab="$tab"
       # Pre-populate cached theme/wallpaper items before opening so cards show immediately
       if [[ "$tab" == "session" ]]; then
-        eww_cmd update pm_sel=0 pm_counter=""
+        eww_cmd update pm_sel=0 pm_counter="" pm_items="[]"
       fi
       if ! grep -q "^popup_backdrop:" <<< "$active"; then
         eww_cmd open popup_backdrop

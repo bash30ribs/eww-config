@@ -17,10 +17,10 @@ eww_cmd() {
 }
 
 annotate_and_save() {
-  local cache_file="$1" json_in="$2" initial_sel="${3:-auto}"
-  python3 - "$cache_file" "$PM_SEL_FILE" "$PM_OFF_FILE" "$PM_VIEW_SIZE" "$initial_sel" <<'PY' "$json_in"
+  local cache_file="$1" json_in="$2" initial_sel="${3:-auto}" kind="${4:-wallpaper}"
+  python3 - "$cache_file" "$PM_SEL_FILE" "$PM_OFF_FILE" "$PM_VIEW_SIZE" "$initial_sel" "$kind" <<'PY' "$json_in"
 import json, sys
-cache_file, sel_file, off_file, vsize_s, init_sel, raw = sys.argv[1:7]
+cache_file, sel_file, off_file, vsize_s, init_sel, kind, raw = sys.argv[1:8]
 vsize = int(vsize_s)
 try:
     items = json.loads(raw or "[]")
@@ -41,6 +41,9 @@ else:
     for i, it in enumerate(items):
         d = dict(it)
         d["selected"] = (i == sel)
+        d["kind"] = kind
+        d["val"] = d.get("id") if kind == "theme" else d.get("path", "")
+        d["thumb"] = d.get("preview") if kind == "theme" else d.get("thumb", "")
         out.append(d)
     items = out
     vis = items[off : off + vsize]
@@ -119,7 +122,7 @@ PY
   rest="${line#*$'\t'}"
   new_cnt="${rest%%$'\t'*}"
   new_json="${rest#*$'\t'}"
-  eww_cmd update pm_sel="$new_sel" pm_counter="$new_cnt" "$var=$new_json"
+  eww_cmd update pm_sel="$new_sel" pm_counter="$new_cnt" pm_items="$new_json" "$var=$new_json"
 }
 
 list_themes() {
@@ -263,23 +266,30 @@ case "$cmd" in
     echo "$tab" > "$PM_TAB_FILE"
     if [[ "$tab" == "session" ]]; then
       echo 0 > "$PM_SEL_FILE"
-      eww_cmd update pm_tab="session" pm_sel=0 pm_counter=""
+      eww_cmd update pm_tab="session" pm_sel=0 pm_counter="" pm_items="[]"
     elif [[ "$tab" == "themes" ]]; then
-      eww_cmd update pm_tab="themes"
       res="$(list_themes 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
-      line=$(annotate_and_save "$PM_THEMES_CACHE" "$res" auto)
+      line=$(annotate_and_save "$PM_THEMES_CACHE" "$res" auto theme)
       sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
       cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
-      eww_cmd update pm_sel="$sel_part" pm_counter="$cnt_part" pm_themes="$vis_part"
+      eww_cmd update pm_tab="themes" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part" pm_themes="$vis_part"
     elif [[ "$tab" == "wallpapers" ]]; then
-      eww_cmd update pm_tab="wallpapers"
       res="$(list_wallpapers 2>/dev/null || echo '[]')"
       [[ -z "$res" ]] && res="[]"
-      line=$(annotate_and_save "$PM_WPS_CACHE" "$res" auto)
+      line=$(annotate_and_save "$PM_WPS_CACHE" "$res" auto wallpaper)
       sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
       cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
-      eww_cmd update pm_sel="$sel_part" pm_counter="$cnt_part" pm_wallpapers="$vis_part"
+      eww_cmd update pm_tab="wallpapers" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part" pm_wallpapers="$vis_part"
+    fi
+    ;;
+  apply-item)
+    kind="${2:-wallpaper}"
+    val="${3:-}"
+    if [[ "$kind" == "theme" ]]; then
+      "$0" apply-theme "$val"
+    else
+      "$0" apply-wallpaper "$val"
     fi
     ;;
   cycle-tab|cycle-tab-prev)
