@@ -8,19 +8,23 @@
   min-width: 32px;
   min-height: 3px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
   margin-top: 2px;
   margin-bottom: 3px;
+  transition: margin-left 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .popup-card {
   background-color: $bg-popup;
   color: $fg-primary;
   border: 1px solid $hairline;
-  border-top-color: rgba(255, 255, 255, 0.24);
+  border-top-color: rgba(255, 255, 255, 0.28);
   border-radius: 14px;
   padding: 14px;
   margin-top: 0px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45),
+              inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .fold-band {
@@ -662,7 +666,10 @@
   color: $accent-crit;
   background-color: rgba(242, 109, 109, 0.16);
   border: 1px solid rgba(242, 109, 109, 0.45);
-  transition: all 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clear-drain-track {
@@ -694,7 +701,9 @@
   background-color: $bg-surface;
   border: 1px solid $hairline;
   color: $fg-primary;
-  transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .scan-label {
@@ -797,9 +806,13 @@
 
 .launcher-search-row {
   background-color: $bg-surface;
-  border: 1px solid rgba(255, 255, 255, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 12px;
   padding: 7px 14px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04),
+              inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .launcher-input {
@@ -819,16 +832,22 @@
   border-radius: 10px;
   background-color: transparent;
   border: 1px solid transparent;
-  transition: background-color 110ms ease, border-color 110ms ease;
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+              padding-left 170ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
 
   &:hover,
   &:focus {
     background-color: $bg-surface-hover;
+    padding-left: 13px;
   }
 
   &.selected {
     background-color: $bg-active-soft;
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.28);
+    padding-left: 14px;
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.10);
   }
 }
 
