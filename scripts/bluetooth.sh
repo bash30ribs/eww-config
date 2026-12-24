@@ -75,18 +75,21 @@ case "$cmd" in
             if (( now - last_emit >= 1 )); then
               last_emit="$now"
               cur_state=$(get_state)
-              echo "$cur_state"
-              cur_conn=$(echo "$cur_state" | jq -r '[.devices[]? | select(.connected == true) | .name] | sort | join("|")' 2>/dev/null || echo "")
-              if [[ "$cur_conn" != "$prev_conn" ]]; then
-                # Emit subtle BT connect / disconnect OSD toast
-                if [[ -n "$cur_conn" ]]; then
-                  first=$(cut -d'|' -f1 <<< "$cur_conn")
-                  "$HOME/.config/eww/scripts/osd.sh" show "󰂱" "$first" -1 >/dev/null 2>&1 &
-                elif [[ -n "$prev_conn" ]]; then
-                  first=$(cut -d'|' -f1 <<< "$prev_conn")
-                  "$HOME/.config/eww/scripts/osd.sh" show "󰂲" "$first" -1 >/dev/null 2>&1 &
+              if [[ "$cur_state" != "$prev_state" ]]; then
+                prev_state="$cur_state"
+                printf '%s\n' "$cur_state"
+                cur_conn=$(echo "$cur_state" | jq -r '[.devices[]? | select(.connected == true) | .name] | sort | join("|")' 2>/dev/null || echo "")
+                if [[ "$cur_conn" != "$prev_conn" ]]; then
+                  # Emit subtle BT connect / disconnect OSD toast
+                  if [[ -n "$cur_conn" ]]; then
+                    first=$(cut -d'|' -f1 <<< "$cur_conn")
+                    "$HOME/.config/eww/scripts/osd.sh" show "󰂱" "$first" -1 >/dev/null 2>&1 &
+                  elif [[ -n "$prev_conn" ]]; then
+                    first=$(cut -d'|' -f1 <<< "$prev_conn")
+                    "$HOME/.config/eww/scripts/osd.sh" show "󰂲" "$first" -1 >/dev/null 2>&1 &
+                  fi
+                  prev_conn="$cur_conn"
                 fi
-                prev_conn="$cur_conn"
               fi
             fi
             ;;

@@ -111,7 +111,7 @@
         :valign "center"
         :class {active_popup == "brightness" ? "bar-btn on" : "bar-btn"}
         :timeout "1s"
-        :tooltip "Display & Brightness (Scroll to adjust)"
+        :tooltip "Display: ${brightness.pct}% · ${brightness.hz}Hz (Scroll to adjust)"
         :onclick "~/.config/eww/scripts/popup.sh toggle brightness"
         (label :class "bar-icon" :valign "center" :show-truncated false :text "󰍹")))
 

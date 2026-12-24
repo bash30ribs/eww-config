@@ -238,7 +238,7 @@ refresh_popup() {
   local name="$1"
   case "$name" in
     calendar)   "$HOME/.config/eww/scripts/calendar.sh" today >/dev/null 2>&1 || true ;;
-    cc)         eww_cmd update sysinfo="$("$HOME/.config/eww/scripts/sysinfo.sh" get)" ;;
+    cc)         "$HOME/.config/eww/scripts/sysinfo.sh" refresh >/dev/null 2>&1 || true ;;
     audio)      eww_cmd update audio="$("$HOME/.config/eww/scripts/audio.sh" get)" ;;
     brightness) eww_cmd update brightness="$("$HOME/.config/eww/scripts/brightness.sh" get)" ;;
     battery)    eww_cmd update battery="$("$HOME/.config/eww/scripts/battery.sh" get)" ;;
@@ -475,9 +475,12 @@ case "$cmd" in
       clear_open_flags
       close_from_snapshot "$active" "" 0 0
       eww_cmd update active_popup="" popup_revealed="" popup_fold=0 pm_tab="$tab"
-      # Pre-populate cached theme/wallpaper items before opening so cards show immediately
+      # Clear stale items when opening to a different tab or session
+      prev_pm_tab=$(eww_query get pm_tab)
       if [[ "$tab" == "session" ]]; then
         eww_cmd update pm_sel=0 pm_counter="" pm_items="[]"
+      elif [[ "$prev_pm_tab" != "$tab" ]]; then
+        eww_cmd update pm_counter="" pm_items="[]"
       fi
       if ! grep -q "^popup_backdrop:" <<< "$active"; then
         eww_cmd open popup_backdrop

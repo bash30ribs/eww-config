@@ -33,7 +33,7 @@
         (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
           (for item in {launcher_data.items}
             (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
-              :onclick "~/.config/eww/scripts/launcher.py launch '${item.id}'"
+              :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
               (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
                 (box :class "launcher-icon-wrap" :valign "center" :halign "center"
                   (for p in {item.icon != "" ? [item.icon] : []}

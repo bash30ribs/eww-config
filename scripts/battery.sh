@@ -6,7 +6,18 @@ for d in /sys/class/power_supply/BAT*; do
   [[ -d "$d" ]] && BAT="$d" && break
 done
 
-read_num() { [[ -r "$1" ]] && cat "$1" || echo 0; }
+read_num() {
+  if [[ -r "$1" ]]; then
+    local v=""
+    IFS= read -r v < "$1" || true
+    printf '%s' "${v:-0}"
+  else
+    printf '0'
+  fi
+}
+
+UPOWER_PROBED=0
+UPOWER_CYCLES=0
 
 get_state() {
   if [[ -z "$BAT" ]]; then
@@ -14,9 +25,9 @@ get_state() {
     return
   fi
 
-  local pct status ac_online=0 charging=false full design now curr volt cycles cycles_label up_cycles ov val health=100 rate="-" eta="Idle" source_label="Battery" level="normal" mins
+  local pct status="Unknown" ac_online=0 charging=false full design now curr volt cycles cycles_label ov val="" health=100 rate="-" eta="Idle" source_label="Battery" level="normal" mins
   pct=$(read_num "$BAT/capacity")
-  status=$([[ -r "$BAT/status" ]] && cat "$BAT/status" || echo "Unknown")
+  [[ -r "$BAT/status" ]] && IFS= read -r status < "$BAT/status" || true
   for a in /sys/class/power_supply/AC* /sys/class/power_supply/ADP*; do
     if [[ -r "$a/online" && "$(< "$a/online")" == "1" ]]; then
       ac_online=1
@@ -44,10 +55,20 @@ get_state() {
   if [[ "$cycles" =~ ^[0-9]+$ && "$cycles" -gt 0 ]]; then
     cycles_label="${cycles} cycles"
   else
-    # Acer ACPI BIOS hardcodes cycle_count=0; check upower, then optional manual override file
-    up_cycles=$(upower -i "$(upower -e 2>/dev/null | grep BAT | head -n1)" 2>/dev/null | awk -F: '/charge-cycles:/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' || true)
-    if [[ "$up_cycles" =~ ^[0-9]+$ && "$up_cycles" -gt 0 ]]; then
-      cycles="$up_cycles"
+    # Acer ACPI BIOS hardcodes cycle_count=0; probe upower once per listener session
+    if (( UPOWER_PROBED == 0 )); then
+      local up_dev up_cycles
+      up_dev=$(upower -e 2>/dev/null | grep -m1 BAT || true)
+      if [[ -n "$up_dev" ]]; then
+        up_cycles=$(upower -i "$up_dev" 2>/dev/null | awk -F: '/charge-cycles:/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' || true)
+        if [[ "$up_cycles" =~ ^[0-9]+$ && "$up_cycles" -gt 0 ]]; then
+          UPOWER_CYCLES="$up_cycles"
+        fi
+      fi
+      UPOWER_PROBED=1
+    fi
+    if (( UPOWER_CYCLES > 0 )); then
+      cycles="$UPOWER_CYCLES"
       cycles_label="${cycles} cycles"
     else
       for ov in "$HOME/.config/eww/battery-cycles" "$HOME/.config/quickshell/battery-cycles"; do
@@ -115,18 +136,48 @@ cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
   listen)
-    get_state
+    last_out=$(get_state)
+    printf '%s\n' "$last_out"
     if command -v udevadm >/dev/null 2>&1; then
       exec 3< <(exec udevadm monitor --udev --subsystem-match=power_supply 2>/dev/null)
       MON_PID=$!
       trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
-      while read -r -t 30 _ <&3 || true; do
-        get_state
+      last_ms=0
+      while true; do
+        rc=0
+        IFS= read -r -t 30 line <&3 || rc=$?
+        if (( rc > 128 )); then
+          cur_out=$(get_state)
+          if [[ "$cur_out" != "$last_out" ]]; then
+            last_out="$cur_out"
+            printf '%s\n' "$cur_out"
+          fi
+        elif (( rc == 0 )); then
+          case "$line" in
+            UDEV*power_supply*)
+              now_ms=$(date +%s%3N)
+              if (( now_ms - last_ms >= 350 )); then
+                last_ms="$now_ms"
+                cur_out=$(get_state)
+                if [[ "$cur_out" != "$last_out" ]]; then
+                  last_out="$cur_out"
+                  printf '%s\n' "$cur_out"
+                fi
+              fi
+              ;;
+          esac
+        else
+          break
+        fi
       done
     else
       while true; do
         sleep 20
-        get_state
+        cur_out=$(get_state)
+        if [[ "$cur_out" != "$last_out" ]]; then
+          last_out="$cur_out"
+          printf '%s\n' "$cur_out"
+        fi
       done
     fi
     ;;

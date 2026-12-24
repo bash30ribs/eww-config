@@ -17,12 +17,15 @@ import operator
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
 
 CACHE_DIR = os.path.expanduser("~/.cache/eww")
 APPS_CACHE = os.path.join(CACHE_DIR, "launcher-apps.json")
+APPS_CACHE_VER = 2
+LAUNCHER_LOG = "/tmp/eww-launcher.log"
 HIST_FILE = os.path.expanduser("~/.local/state/eww/launcher-recent.json")
 STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 MODE_FILE = os.path.join(STATE_DIR, "eww-launcher-mode")
@@ -178,10 +181,34 @@ def load_apps(force=False):
     if not force and os.path.isfile(APPS_CACHE):
         try:
             cached = json.load(open(APPS_CACHE, encoding="utf-8"))
-            if cached.get("sig") == sig_str and isinstance(cached.get("apps"), list):
+            if (
+                cached.get("ver") == APPS_CACHE_VER
+                and cached.get("sig") == sig_str
+                and isinstance(cached.get("apps"), list)
+            ):
                 return cached["apps"]
         except Exception:
             pass
+
+    def _exe_exists(bin_name):
+        if not bin_name:
+            return False
+        if "/" in bin_name:
+            p = os.path.expanduser(bin_name)
+            return os.path.isfile(p) and os.access(p, os.X_OK)
+        return shutil.which(bin_name) is not None
+
+    def _split_desktop_exec(raw_exec):
+        # Strip Flatpak file-forwarding placeholders (@@u @@, @@ %f @@, etc.) and desktop field codes
+        s = re.sub(r"@@[a-zA-Z]?\s+(?:%[a-zA-Z]\s+)?@@", "", raw_exec)
+        s = re.sub(r"(?<!%)(?:%[fFuUdDnNickvm])", "", s).replace("%%", "%").strip()
+        try:
+            toks = shlex.split(s, posix=True)
+        except Exception:
+            return s, []
+        # Drop any leftover bare @@ tokens after splitting
+        toks = [t for t in toks if t not in ("@@", "@@u", "@@U")]
+        return s, toks
 
     seen_ids = set()
     apps = []
@@ -214,12 +241,31 @@ def load_apps(force=False):
             exec_cmd = sec.get("Exec", "").strip()
             if not name or not exec_cmd:
                 continue
-            # Strip desktop field codes (%u, %U, %f, %F, etc.)
-            clean_exec = re.sub(r"\s+%[a-zA-Z]", "", exec_cmd).strip()
+            try_exec = sec.get("TryExec", "").strip()
+            if try_exec and not _exe_exists(try_exec):
+                continue
+            clean_exec, toks = _split_desktop_exec(exec_cmd)
+            if not toks:
+                continue
+            # Validate primary executable (skipping leading KEY=VAL env assignments or `env`)
+            i = 0
+            while i < len(toks) and "=" in toks[i] and not toks[i].startswith("/"):
+                i += 1
+            if i < len(toks) and toks[i] == "env":
+                i += 1
+                while i < len(toks) and (toks[i].startswith("-") or "=" in toks[i]):
+                    i += 1
+            bin0 = toks[i] if i < len(toks) else ""
+            if bin0 and not _exe_exists(bin0):
+                # Do not let a broken local override shadow a working system .desktop entry
+                continue
             generic = sec.get("GenericName", "").strip()
             comment = sec.get("Comment", "").strip()
             keywords = sec.get("Keywords", "").replace(";", " ").strip()
             term = sec.get("Terminal", "false").lower() == "true"
+            work_dir = sec.get("Path", "").strip()
+            if work_dir and not os.path.isdir(os.path.expanduser(work_dir)):
+                work_dir = ""
             icon_raw = sec.get("Icon", "").strip()
             icon_path = resolve_icon_path(icon_raw)
             seen_ids.add(app_id)
@@ -230,6 +276,8 @@ def load_apps(force=False):
                 "sub": generic or comment or app_id,
                 "keywords": keywords,
                 "exec": clean_exec,
+                "exec_args": toks,
+                "path": os.path.expanduser(work_dir) if work_dir else "",
                 "terminal": term,
                 "icon": icon_path,
                 "glyph": "󰀻",
@@ -238,7 +286,7 @@ def load_apps(force=False):
     apps.sort(key=lambda a: a["name"].lower())
     try:
         with open(APPS_CACHE, "w", encoding="utf-8") as f:
-            json.dump({"sig": sig_str, "apps": apps}, f)
+            json.dump({"ver": APPS_CACHE_VER, "sig": sig_str, "apps": apps}, f)
     except Exception:
         pass
     return apps
@@ -522,17 +570,36 @@ def move_sel(delta):
         pass
 
 
+def _log_launch_error(msg):
+    try:
+        with open(LAUNCHER_LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    except Exception:
+        pass
+
+
+def _launch_env():
+    env = os.environ.copy()
+    local_bin = os.path.expanduser("~/.local/bin")
+    cur_path = env.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if local_bin not in cur_path.split(":"):
+        env["PATH"] = f"{local_bin}:{cur_path}"
+    return env
+
+
 def exec_item(item_id):
     # Free keyboard submap immediately before launching anything
     subprocess.run(["hyprctl", "dispatch", 'hl.dsp.submap("reset")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
     osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
-    subprocess.run([popup_sh, "close-all"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Dismiss overlay asynchronously so app launch starts immediately
+    subprocess.Popen([popup_sh, "close-all"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env = _launch_env()
 
     if item_id.startswith("calc:"):
         val = item_id[5:]
         subprocess.run(["wl-copy", "--", val], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.Popen([osd_sh, "show", "󰃬", val, "-1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([osd_sh, "show", "󰃬", val, "-1"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return
 
     if item_id.startswith("win:"):
@@ -548,13 +615,19 @@ def exec_item(item_id):
     if item_id.startswith("cmd:"):
         for c in QUICK_CMDS:
             if c["id"] == item_id:
-                subprocess.Popen(c["cmd"], shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    subprocess.Popen(c["cmd"], shell=True, env=env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception as e:
+                    _log_launch_error(f"cmd {item_id} failed: {e}")
                 return
         return
 
     if item_id.startswith("run:"):
         cmdline = item_id[4:]
-        subprocess.Popen(cmdline, shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            subprocess.Popen(cmdline, shell=True, env=env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            _log_launch_error(f"run {cmdline!r} failed: {e}")
         return
 
     if item_id.startswith("app:"):
@@ -562,11 +635,58 @@ def exec_item(item_id):
         bump_recent(item_id)
         for a in load_apps():
             if a["desktop_id"] == target_id:
-                cmd = a["exec"]
-                if a.get("terminal"):
-                    cmd = f"kitty -e {cmd}"
-                subprocess.Popen(cmd, shell=True, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                args = list(a.get("exec_args") or [])
+                cwd = a.get("path") or None
+                try:
+                    err_fh = open(LAUNCHER_LOG, "a", encoding="utf-8")
+                except Exception:
+                    err_fh = subprocess.DEVNULL
+                try:
+                    if args:
+                        # Handle leading KEY=VAL env assignments without invoking a shell
+                        idx = 0
+                        proc_env = env.copy()
+                        while idx < len(args) and "=" in args[idx] and not args[idx].startswith("/"):
+                            k, v = args[idx].split("=", 1)
+                            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k):
+                                proc_env[k] = v
+                                idx += 1
+                            else:
+                                break
+                        cmd_args = args[idx:]
+                        if a.get("terminal"):
+                            cmd_args = ["kitty", "-e"] + cmd_args
+                        subprocess.Popen(
+                            cmd_args,
+                            cwd=cwd,
+                            env=proc_env,
+                            start_new_session=True,
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,
+                            stderr=err_fh,
+                        )
+                    else:
+                        cmd = a["exec"]
+                        if a.get("terminal"):
+                            cmd = f"kitty -e {cmd}"
+                        subprocess.Popen(
+                            cmd,
+                            shell=True,
+                            cwd=cwd,
+                            env=env,
+                            start_new_session=True,
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,
+                            stderr=err_fh,
+                        )
+                except Exception as e:
+                    _log_launch_error(f"app {target_id} ({args or a.get('exec')}) failed: {e}")
+                    subprocess.Popen([osd_sh, "show", "󰀨", f"Failed: {a['name']}", "-1"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                finally:
+                    if hasattr(err_fh, "close"):
+                        err_fh.close()
                 return
+        _log_launch_error(f"app {target_id} not found in cache")
 
 
 def main():
@@ -618,6 +738,16 @@ def main():
     elif cmd == "launch":
         if len(sys.argv) > 2:
             exec_item(" ".join(sys.argv[2:]))
+    elif cmd == "launch-idx":
+        if len(sys.argv) > 2:
+            try:
+                idx = int(sys.argv[2])
+                cached = json.load(open(ITEMS_CACHE, encoding="utf-8"))
+                items = cached.get("items") or []
+                if 0 <= idx < len(items):
+                    exec_item(items[idx]["id"])
+            except Exception as e:
+                _log_launch_error(f"launch-idx {sys.argv[2]} failed: {e}")
     elif cmd == "rebuild":
         load_apps(force=True)
         push()

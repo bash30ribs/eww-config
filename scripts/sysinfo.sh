@@ -9,6 +9,7 @@ eww_cmd() {
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 CPU_STATE="$STATE_DIR/eww-cpu-prev.json"
 KA_PID_FILE="$STATE_DIR/eww-keepawake.pid"
+LISTEN_PID_FILE="$STATE_DIR/eww-sysinfo-listen.pid"
 DND_FILE="$HOME/.local/state/eww/notifications.json"
 LEGACY_DND_FILE="$HOME/.local/state/quickshell/notifications.json"
 if [[ ! -e "$DND_FILE" && -r "$LEGACY_DND_FILE" ]]; then
@@ -139,15 +140,51 @@ is_dnd() {
   fi
 }
 
+notify_refresh() {
+  if [[ -r "$LISTEN_PID_FILE" ]]; then
+    local lpid=""
+    IFS= read -r lpid < "$LISTEN_PID_FILE" || true
+    if [[ "$lpid" =~ ^[0-9]+$ ]] && kill -USR1 "$lpid" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  eww_cmd update sysinfo="$("$0" get)"
+}
+
 cmd="${1:-get}"
 case "$cmd" in
+  refresh)
+    notify_refresh
+    ;;
   listen)
     # Single persistent Python loop: scans /proc/[pid]/stat only when popup_cc is open
+    # Supports SIGUSR1 for instant, sparkline-preserving refreshes on CC toggles/open
     CC_OPEN_FLAG="$STATE_DIR/eww-cc-open"
-    exec python3 - "$CPU_STATE" "$KA_PID_FILE" "$DND_FILE" "$CC_OPEN_FLAG" <<'PY'
-import glob, json, os, subprocess, sys, time
+    exec python3 - "$CPU_STATE" "$KA_PID_FILE" "$DND_FILE" "$CC_OPEN_FLAG" "$LISTEN_PID_FILE" <<'PY'
+import glob, json, os, signal, subprocess, sys, threading, time
 
-cpu_state_path, ka_pid_file, dnd_file, cc_open_flag = sys.argv[1:5]
+cpu_state_path, ka_pid_file, dnd_file, cc_open_flag, listen_pid_file = sys.argv[1:6]
+try:
+    with open(listen_pid_file, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+except Exception:
+    pass
+
+wake_ev = threading.Event()
+def _on_usr1(*_):
+    wake_ev.set()
+signal.signal(signal.SIGUSR1, _on_usr1)
+
+def _cleanup(*_):
+    try:
+        if os.path.isfile(listen_pid_file) and open(listen_pid_file).read().strip() == str(os.getpid()):
+            os.remove(listen_pid_file)
+    except Exception:
+        pass
+    sys.exit(0)
+signal.signal(signal.SIGTERM, _cleanup)
+signal.signal(signal.SIGINT, _cleanup)
+
 prev_total = 0
 prev_busy = 0
 prev_procs = {}
@@ -267,21 +304,24 @@ def is_dnd():
     except Exception:
         return False
 
-# Refresh slower external states only when popup_cc is open or every ~20s
+# Refresh slower external states only when popup_cc is open, signaled, or every ~20s
 cached_profile, cached_blur = "balanced", True
 BLOCKS = "▁▂▃▄▅▆▇█"
 cpu_hist = []
 tick = 0
 while True:
+    forced = wake_ev.is_set()
+    wake_ev.clear()
     cc_open = os.path.exists(cc_open_flag)
-    cpu, pk_name, pk_cpu = read_cpu(cc_open)
-    cpu_hist.append(cpu)
-    if len(cpu_hist) > 14:
-        cpu_hist = cpu_hist[-14:]
+    cpu, pk_name, pk_cpu = read_cpu(cc_open or forced)
+    if not forced or not cpu_hist:
+        cpu_hist.append(cpu)
+        if len(cpu_hist) > 14:
+            cpu_hist = cpu_hist[-14:]
     spark = "".join(BLOCKS[min(7, max(0, int(v * 7 / 100)))] for v in cpu_hist)
     ram_pct, ram_gb = read_mem()
     temp = read_temp()
-    if cc_open or tick % 10 == 0:
+    if cc_open or forced or tick % 10 == 0:
         p = run_cmd(["powerprofilesctl", "get"]) or "balanced"
         cached_profile = p
         b = run_cmd(["hyprctl", "getoption", "decoration:blur:enabled"])
@@ -303,7 +343,7 @@ while True:
         "dnd": is_dnd(),
     }), flush=True)
     tick += 1
-    time.sleep(2.0)
+    wake_ev.wait(2.0)
 PY
     ;;
   get)
@@ -364,7 +404,7 @@ PY
     [[ "$target" == "power-saver" ]] && pl="Saver"
     [[ "$target" == "performance" ]] && pl="Turbo"
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
   toggle-turbo)
     cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
@@ -375,7 +415,7 @@ PY
     fi
     powerprofilesctl set "$next" >/dev/null 2>&1 || true
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
   cycle-profile)
     dir="${2:-next}"
@@ -395,7 +435,7 @@ PY
     fi
     powerprofilesctl set "$next" >/dev/null 2>&1 || true
     "$HOME/.config/eww/scripts/osd.sh" show "󰓅" "$pl" -1 >/dev/null 2>&1 &
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
   toggle-keepawake)
     if [[ "$(is_keepawake)" == "true" ]]; then
@@ -407,7 +447,7 @@ PY
       echo $! > "$KA_PID_FILE"
       "$HOME/.config/eww/scripts/osd.sh" show "󰅶" "Keep Awake" -1 >/dev/null 2>&1 &
     fi
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
   toggle-blur)
     if [[ "$(is_blur)" == "true" ]]; then
@@ -417,7 +457,7 @@ PY
       hyprctl eval 'hl.config({ decoration = { blur = { enabled = true } } })' >/dev/null 2>&1 || hyprctl keyword decoration:blur:enabled 1 >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/osd.sh" show "󰂵" "Blur On" -1 >/dev/null 2>&1 &
     fi
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
   toggle-dnd)
     mkdir -p "$(dirname "$DND_FILE")"
@@ -429,6 +469,6 @@ PY
       printf '{"dnd":true}\n' > "$DND_FILE"
       "$HOME/.config/eww/scripts/osd.sh" show "󰂛" "DND On" -1 >/dev/null 2>&1 &
     fi
-    eww_cmd update sysinfo="$("$0" get)"
+    notify_refresh
     ;;
 esac

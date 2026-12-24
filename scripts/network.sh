@@ -12,14 +12,14 @@ WIFI_CACHE="$CACHE_DIR/eww-wifi-list.json"
 list_networks() {
   local rescan="${1:-no}"
   nmcli -t -f ACTIVE,SSID,SIGNAL,SECURITY dev wifi list --rescan "$rescan" 2>/dev/null | python3 -c '
-import json, sys
+import json, re, sys
 seen = {}
 for line in sys.stdin:
-    parts = line.rstrip("\n").split(":")
+    parts = re.split(r"(?<!\\):", line.rstrip("\n"))
     if len(parts) < 4:
         continue
     active = (parts[0] == "yes")
-    ssid = parts[1].strip()
+    ssid = parts[1].replace("\\:", ":").replace("\\\\", "\\").strip()
     if not ssid:
         continue
     try:
@@ -89,7 +89,8 @@ cmd="${1:-get}"
 case "$cmd" in
   get) get_state no ;;
   listen)
-    get_state no
+    last_out=$(get_state no)
+    printf '%s\n' "$last_out"
     if command -v nmcli >/dev/null 2>&1; then
       exec 3< <(exec nmcli monitor 2>/dev/null)
       MON_PID=$!
@@ -101,7 +102,11 @@ case "$cmd" in
             now_ms=$(date +%s%3N)
             if (( now_ms - last_ms >= 400 )); then
               last_ms="$now_ms"
-              get_state no
+              cur_out=$(get_state no)
+              if [[ "$cur_out" != "$last_out" ]]; then
+                last_out="$cur_out"
+                printf '%s\n' "$cur_out"
+              fi
             fi
             ;;
         esac
@@ -109,7 +114,11 @@ case "$cmd" in
     else
       while true; do
         sleep 6
-        get_state no
+        cur_out=$(get_state no)
+        if [[ "$cur_out" != "$last_out" ]]; then
+          last_out="$cur_out"
+          printf '%s\n' "$cur_out"
+        fi
       done
     fi
     ;;

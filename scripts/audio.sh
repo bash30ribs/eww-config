@@ -7,7 +7,7 @@ eww_cmd() {
 }
 
 get_state() {
-  local raw vol_pct muted mic_raw mic_muted icon sinks
+  local raw vol_pct muted mic_raw mic_vol mic_muted icon sinks
   raw=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo "Volume: 0.00")
   vol_pct=$(echo "$raw" | awk '{ printf "%d", ($2 * 100 + 0.5) }')
   muted=false
@@ -68,7 +68,8 @@ cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
   listen)
-    get_state
+    last_out=$(get_state)
+    printf '%s\n' "$last_out"
     if command -v pactl >/dev/null 2>&1; then
       exec 3< <(exec pactl subscribe 2>/dev/null)
       MON_PID=$!
@@ -80,7 +81,11 @@ case "$cmd" in
             now_ms=$(date +%s%3N)
             if (( now_ms - last_ms >= 30 )); then
               last_ms="$now_ms"
-              get_state
+              cur_out=$(get_state)
+              if [[ "$cur_out" != "$last_out" ]]; then
+                last_out="$cur_out"
+                printf '%s\n' "$cur_out"
+              fi
             fi
             ;;
         esac
@@ -88,7 +93,11 @@ case "$cmd" in
     else
       while true; do
         sleep 2
-        get_state
+        cur_out=$(get_state)
+        if [[ "$cur_out" != "$last_out" ]]; then
+          last_out="$cur_out"
+          printf '%s\n' "$cur_out"
+        fi
       done
     fi
     ;;
