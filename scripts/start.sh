@@ -55,3 +55,4 @@ fi
 
 ( exec 9>&-; "$CFG/scripts/clipboard.sh" sync >/dev/null 2>&1 & )
 ( exec 9>&-; "$CFG/scripts/launcher.py" warm >/dev/null 2>&1 & )
+( exec 9>&-; "$CFG/scripts/snipping.sh" state >/dev/null 2>&1 & )

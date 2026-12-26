@@ -15,11 +15,9 @@
           :onclick "~/.config/eww/scripts/workspaces.sh switch ${ws.id}"
           (label :valign "center" :halign "center" :visible {ws.active} :text "✦"))))))
 
-;; Borderless Now Playing slot — 18×18 album art + song name with progressive glow sweep
-;; - Left-click art = play/pause · Left-click title = toggle popup
-;; - Middle-click = play/pause · Right-click = next
-;; - Hover = preview popup (1.3s close)
-;; - 6s pause grace before hiding
+;; Borderless Now Playing slot — progressively colored song name only (no bar thumbnail)
+;; - Left-click = toggle popup · Middle-click = play/pause · Right-click = next
+;; - Hover = preview popup (1.3s close) · 6s pause grace before hiding
 (defwidget bar_media_pill []
   (eventbox
     :visible {media.pill_active}
@@ -31,19 +29,12 @@
     :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
     :onrightclick "~/.config/eww/scripts/media.sh next"
     :timeout "1s"
-    (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :spacing 6 :valign "center"
-      (eventbox
-        :valign "center"
-        :cursor "pointer"
-        :onclick "~/.config/eww/scripts/media.sh toggle"
-        (box :class {media.playing ? "bar-media-art" : "bar-media-art paused"}
-          :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
-          (label :class "bar-media-art-fallback" :visible {media.art == ""} :text "󰝚")))
+    (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :valign "center"
       (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
         :halign "start" :valign "center" :show-truncated false
         :markup {media.title_markup}))))
 
-;; Compact song view for the collapsed notch (progressively colored title + mini art)
+;; Compact song view for the collapsed notch (progressively colored lyric-sweep title only)
 (defwidget bar_notch_song []
   (eventbox
     :valign "center"
@@ -53,12 +44,9 @@
     :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
     :onrightclick "~/.config/eww/scripts/media.sh next"
     :timeout "1s"
-    (box :class "bar-notch-song" :orientation "h" :space-evenly false :spacing 7 :valign "center" :halign "center"
-      (box :class "bar-media-art"
-        :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
-        (label :class "bar-media-art-fallback" :visible {media.art == ""} :text {media.app_glyph}))
-      (label :class "bar-media-text playing"
-        :halign "start" :valign "center" :show-truncated false
+    (box :class "bar-notch-song" :orientation "h" :space-evenly false :valign "center" :halign "center"
+      (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
+        :halign "center" :valign "center" :show-truncated false
         :markup {media.title_markup}))))
 
 (defwidget bar_left []
@@ -72,14 +60,15 @@
 
 (defwidget bar_clock []
   (button
-    :class {active_popup == "calendar" ? (bar_expanded ? "bar-clock active expanded" : "bar-clock active") : (bar_expanded ? "bar-clock expanded" : "bar-clock")}
+    :class {active_popup == "calendar" ? "bar-clock active" : "bar-clock"}
     :valign "center"
     :timeout "1s"
     :tooltip "Calendar & Date"
     :onclick "~/.config/eww/scripts/popup.sh toggle calendar"
-    (box :orientation "h" :space-evenly false :valign "center"
-      (revealer :reveal bar_expanded :transition "slideleft" :duration "140ms" :valign "center"
-        (label :class "bar-day" :valign "center" :show-truncated false :text "${time_day} "))
+    (box :class {bar_expanded ? "bar-clock-inner expanded" : "bar-clock-inner"} :orientation "h" :space-evenly false :valign "center"
+      (revealer :reveal bar_expanded :transition "slideleft" :duration "190ms" :valign "center"
+        (revealer :reveal bar_expanded :transition "crossfade" :duration "170ms" :valign "center"
+          (label :class "bar-day" :valign "center" :show-truncated false :text "${time_day} ")))
       (label :class "bar-time" :valign "center" :show-truncated false :text time_hm))))
 
 (defwidget bar_right []
@@ -172,39 +161,58 @@
       (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : "notch-body style-${bar_style} theme-${bar_theme}"}
            :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}
            :orientation "h" :space-evenly false :valign "center" :halign "center"
+        ;; Left wing: grows outward from center clock toward the left
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
-          :transition "none"
-          :duration "0ms"
+          :transition "slideright"
+          :duration "210ms"
           :valign "center"
-          (bar_left))
-        ;; Collapsed notch: strictly EITHER Time OR Song (never both at once).
-        ;; While playing, media.sh alternates ~10s Song (accent-colored sweep) <-> ~3s Time.
-        (box
-          :visible {!notif.clock_hidden && !notif.active && !bar_expanded}
+          (revealer
+            :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
+            :transition "crossfade"
+            :duration "180ms"
+            :valign "center"
+            (bar_left)))
+        ;; Center slot: Dynamic Island width morph + fast-out/bloom-in swap (no text collision)
+        ;; Expanded -> always Clock; Collapsed while playing -> 10s Song <-> 0.3s Time peek
+        (revealer
+          :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
+          :transition "slideright"
+          :duration {bar_expanded ? "180ms" : "95ms"}
           :valign "center"
           :halign "center"
-          (stack
-            :selected {media.notch_show_song ? 1 : 0}
+          (revealer
+            :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
             :transition "crossfade"
-            :same-size false
+            :duration {bar_expanded ? "170ms" : (!media.notch_show_song ? "105ms" : "35ms")}
             :valign "center"
             :halign "center"
-            (bar_clock)
+            (bar_clock)))
+        (revealer
+          :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
+          :transition "slideleft"
+          :duration "115ms"
+          :valign "center"
+          :halign "center"
+          (revealer
+            :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
+            :transition "crossfade"
+            :duration {(!bar_expanded && media.notch_show_song) ? "115ms" : "35ms"}
+            :valign "center"
+            :halign "center"
             (bar_notch_song)))
-        ;; Expanded notch: always show center clock alongside workspaces/media pill + controls
+        ;; Right wing: grows outward from center clock toward the right
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
-          :transition "none"
-          :duration "0ms"
+          :transition "slideleft"
+          :duration "210ms"
           :valign "center"
-          (bar_clock))
-        (revealer
-          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
-          :transition "none"
-          :duration "0ms"
-          :valign "center"
-          (bar_right))
+          (revealer
+            :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
+            :transition "crossfade"
+            :duration "180ms"
+            :valign "center"
+            (bar_right)))
         (revealer
           :reveal {notif.active}
           :transition "slideright"
@@ -217,7 +225,15 @@
             :duration "220ms"
             :valign "center"
             :halign "center"
-            (bar_notif))))
+            (bar_notif)))
+        ;; Visible ONLY while wf-recorder is actively running — 1-click stop
+        (button
+          :class "bar-rec-btn"
+          :visible snip_recording
+          :valign "center"
+          :tooltip "Stop screen recording"
+          :onclick "~/.config/eww/scripts/snipping.sh stop-record"
+          "● REC"))
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-right.svg"))))
 
 (defwindow top_bar

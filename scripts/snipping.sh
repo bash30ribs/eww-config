@@ -26,21 +26,22 @@ get_val() {
 }
 
 is_recording() {
-  if [[ ! -r "$REC_PID_FILE" ]]; then
-    return 1
-  fi
-  local pid comm
-  pid=$(tr -d '[:space:]' < "$REC_PID_FILE" 2>/dev/null || echo "")
-  if [[ ! "$pid" =~ ^[0-9]+$ ]] || ! kill -0 "$pid" 2>/dev/null; then
+  if [[ -r "$REC_PID_FILE" ]]; then
+    local pid comm
+    pid=$(tr -d '[:space:]' < "$REC_PID_FILE" 2>/dev/null || echo "")
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+      comm=$(cat "/proc/$pid/comm" 2>/dev/null || echo "")
+      if [[ "$comm" == "wf-recorder" ]]; then
+        return 0
+      fi
+    fi
     rm -f "$REC_PID_FILE" "$REC_FILE_FILE"
-    return 1
   fi
-  comm=$(cat "/proc/$pid/comm" 2>/dev/null || echo "")
-  if [[ "$comm" != "wf-recorder" ]]; then
-    rm -f "$REC_PID_FILE" "$REC_FILE_FILE"
-    return 1
+  # Catch any orphaned/untracked wf-recorder process so it can never run silently
+  if pgrep -x wf-recorder >/dev/null 2>&1; then
+    return 0
   fi
-  return 0
+  return 1
 }
 
 push_state() {
@@ -55,21 +56,28 @@ push_state() {
 }
 
 stop_recording() {
-  if ! is_recording; then
+  local pid="" rec_file=""
+  if [[ -r "$REC_PID_FILE" ]]; then
+    pid=$(tr -d '[:space:]' < "$REC_PID_FILE" 2>/dev/null || echo "")
+  fi
+  if [[ -r "$REC_FILE_FILE" ]]; then
+    rec_file=$(cat "$REC_FILE_FILE" 2>/dev/null || echo "")
+  fi
+  if ! is_recording && [[ -z "$pid" ]]; then
     push_state
     return 0
   fi
-  local pid rec_file
-  pid=$(tr -d '[:space:]' < "$REC_PID_FILE")
-  rec_file=$(cat "$REC_FILE_FILE" 2>/dev/null || echo "")
-  # SIGINT lets wf-recorder finalize the MP4 container cleanly
-  kill -INT "$pid" 2>/dev/null || true
-  for _ in $(seq 1 30); do
-    kill -0 "$pid" 2>/dev/null || break
+  # SIGINT lets wf-recorder finalize the container cleanly (sweeps both tracked PID and any orphan)
+  if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+    kill -INT "$pid" 2>/dev/null || true
+  fi
+  pkill -INT -x wf-recorder 2>/dev/null || true
+  for _ in $(seq 1 35); do
+    pgrep -x wf-recorder >/dev/null 2>&1 || break
     sleep 0.1
   done
-  if kill -0 "$pid" 2>/dev/null; then
-    kill -TERM "$pid" 2>/dev/null || true
+  if pgrep -x wf-recorder >/dev/null 2>&1; then
+    pkill -TERM -x wf-recorder 2>/dev/null || true
     sleep 0.3
   fi
   rm -f "$REC_PID_FILE" "$REC_FILE_FILE"
@@ -171,6 +179,7 @@ case "$cmd" in
       out="$REC_DIR/recording-${ts}.mkv"
       rec_args=(
         -y
+        -r 60
         -c libx264
         -x yuv420p
         -p profile=high
