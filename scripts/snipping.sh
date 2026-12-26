@@ -75,10 +75,9 @@ stop_recording() {
   rm -f "$REC_PID_FILE" "$REC_FILE_FILE"
   push_state
   if [[ -n "$rec_file" && -s "$rec_file" ]]; then
-    "$SCRIPTS/osd.sh" show "󰕧" "Saved $(basename "$rec_file")" -1 >/dev/null 2>&1 &
     notify-send -a "Screen Recording" "Recording Saved" "$(basename "$rec_file") · ~/Videos/Recordings" >/dev/null 2>&1 || true
   else
-    "$SCRIPTS/osd.sh" show "󰕧" "Recording stopped" -1 >/dev/null 2>&1 &
+    notify-send -a "Screen Recording" "Recording Stopped" >/dev/null 2>&1 || true
   fi
 }
 
@@ -111,14 +110,14 @@ case "$cmd" in
     ;;
   instant-full)
     # Direct instant capture: NEVER closes popups/notifications and NEVER triggers notify-send
-    # so active notch notifications & menus are captured cleanly pixel-for-pixel.
+    # BEFORE grim so active notch notifications & menus are captured cleanly pixel-for-pixel.
     ts=$(date +%Y%m%d-%H%M%S)
     out="$SHOT_DIR/screenshot-${ts}.png"
     grim "$out"
     if [[ -s "$out" ]]; then
       wl-copy --type image/png < "$out" >/dev/null 2>&1 || true
       ( "$SCRIPTS/clipboard.sh" sync >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
-      "$SCRIPTS/osd.sh" show "󰄀" "Saved" -1 >/dev/null 2>&1 &
+      notify-send -a "Screenshot" -r 992 "Screenshot Saved" "$(basename "$out")" >/dev/null 2>&1 || true
     fi
     ;;
   stop-record)

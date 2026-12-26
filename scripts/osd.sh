@@ -54,24 +54,25 @@ publish_osd() {
     fi
   done
 
-  # Close cleanly after 1.3s of inactivity without holding the lock
+  # Close cleanly after 1.3s of inactivity in a fully detached session so osd_win can never freeze
   local close_tok="$tok"
   if [[ -r "$OSD_TOKEN" ]]; then
     IFS= read -r close_tok < "$OSD_TOKEN" || close_tok="$tok"
   fi
   exec 7>&-
-  (
+  setsid -f bash -c '
     sleep 1.3
-    if [[ -r "$OSD_TOKEN" && "$(< "$OSD_TOKEN")" == "$close_tok" ]]; then
-      exec 7>"$OSD_LOCK"
+    token_file="$1"; latest_file="$2"; lock_file="$3"; expected="$4"; cfg="$5"
+    if [[ -r "$token_file" && "$(< "$token_file")" == "$expected" ]]; then
+      exec 7>"$lock_file"
       if flock -n 7; then
-        if [[ -r "$OSD_TOKEN" && "$(< "$OSD_TOKEN")" == "$close_tok" ]]; then
-          rm -f "$OSD_TOKEN" "$OSD_LATEST"
-          eww_cmd close osd_win
+        if [[ -r "$token_file" && "$(< "$token_file")" == "$expected" ]]; then
+          rm -f "$token_file" "$latest_file"
+          timeout 0.8 eww --config "$cfg" --no-daemonize close osd_win >/dev/null 2>&1 || true
         fi
       fi
     fi
-  ) </dev/null >/dev/null 2>&1 &
+  ' _ "$OSD_TOKEN" "$OSD_LATEST" "$OSD_LOCK" "$close_tok" "$EWW_CFG" </dev/null >/dev/null 2>&1 || true
 }
 
 domain="${1:-show}"
@@ -122,6 +123,12 @@ case "$domain" in
     publish_osd "󰃠" "${pct}%" "$pct"
     ;;
   show)
-    publish_osd "${2:-󰋼}" "${3:-}" "${4:--1}"
+    label="${3:-}"
+    if [[ -n "$label" ]] && command -v notify-send >/dev/null 2>&1; then
+      # Route all text notifications straight into the top notch bar (notifyd.py)
+      notify-send -a "System" -r 991 "$label" >/dev/null 2>&1 || true
+    else
+      publish_osd "${2:-󰋼}" "$label" "${4:--1}"
+    fi
     ;;
 esac
