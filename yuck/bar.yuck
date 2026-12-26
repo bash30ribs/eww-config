@@ -19,20 +19,24 @@
 ;; - Left-click = toggle popup · Middle-click = play/pause · Right-click = next
 ;; - Hover = preview popup (1.3s close) · 6s pause grace before hiding
 (defwidget bar_media_pill []
-  (eventbox
-    :visible {media.pill_active}
+  (revealer
+    :reveal {media.pill_active}
+    :transition "slideright"
+    :duration "160ms"
     :valign "center"
-    :cursor "pointer"
-    :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
-    :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
-    :onclick "~/.config/eww/scripts/popup.sh toggle media"
-    :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
-    :onrightclick "~/.config/eww/scripts/media.sh next"
-    :timeout "1s"
-    (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :valign "center"
-      (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
-        :halign "start" :valign "center" :show-truncated false
-        :markup {media.title_markup}))))
+    (eventbox
+      :valign "center"
+      :cursor "pointer"
+      :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
+      :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
+      :onclick "~/.config/eww/scripts/popup.sh toggle media"
+      :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
+      :onrightclick "~/.config/eww/scripts/media.sh next"
+      :timeout "1s"
+      (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :valign "center"
+        (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
+          :halign "start" :valign "center" :show-truncated false
+          :markup {media.title_markup})))))
 
 ;; Compact song view for the collapsed notch (progressively colored lyric-sweep title only)
 (defwidget bar_notch_song []
@@ -50,13 +54,18 @@
         :markup {media.title_markup}))))
 
 (defwidget bar_left []
-  (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 18 :valign "center"
+  (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 0 :valign "center"
     (bar_workspaces)
-    (label :class "bar-submap" :valign "center" :visible {active_win.submap != ""} :text {active_win.submap})
+    (revealer :reveal {active_win.submap != ""} :transition "none" :duration "0ms" :valign "center"
+      (box :orientation "h" :space-evenly false :valign "center"
+        (box :style "min-width: 18px;")
+        (box :class "bar-submap-pill" :valign "center"
+          (label :class "bar-submap-text" :valign "center" :text {active_win.submap}))))
     (bar_media_pill)
-    (label :class "bar-win-title" :valign "center"
-      :visible {!media.pill_active && active_win.submap == "" && active_win.has_title}
-      :show-truncated false :text {active_win.title})))
+    (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "none" :duration "0ms" :valign "center"
+      (box :orientation "h" :space-evenly false :valign "center"
+        (box :style "min-width: 18px;")
+        (label :class "bar-win-title" :valign "center" :show-truncated false :text {active_win.title})))))
 
 (defwidget bar_clock []
   (button
@@ -233,7 +242,7 @@
           :valign "center"
           :tooltip "Stop screen recording"
           :onclick "~/.config/eww/scripts/snipping.sh stop-record"
-          "● REC"))
+          (label :show-truncated false :text "● REC")))
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-right.svg"))))
 
 (defwindow top_bar
