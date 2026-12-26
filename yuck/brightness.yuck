@@ -6,8 +6,8 @@
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
-    ;; Fold 1: Header
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      ;; Fold 1: Header
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -17,14 +17,14 @@
           (label :class "big-pct" :halign "end" :valign "center" :text "${brightness.pct}%"))))
 
     ;; Fold 2: Brightness Slider
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
       (box :class "fold-band" :orientation "h" :space-evenly false :spacing 10 :style "padding-top: 12px;"
         (label :class "popup-icon" :text "󰃠")
-        (scale :class "mono-scale" :hexpand true :min 1 :max 101 :value {brightness.pct}
+        (scale :class "mono-scale" :hexpand true :min 1 :max 100 :value {brightness.pct}
           :onchange "~/.config/eww/scripts/brightness.sh set {}")))
 
     ;; Fold 3: Refresh Rate Segmented Selector
-    (revealer :reveal {popup_fold >= 3 && brightness.has_high_hz} :transition "slidedown" :duration "160ms"
+    (revealer :reveal {popup_fold >= 3 && brightness.has_high_hz} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 12px;"
         (box :class "divider")
         (centerbox :orientation "h"
@@ -47,7 +47,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "brightness"} :transition "slidedown" :duration "240ms"
+    (revealer :reveal {popup_revealed == "brightness"} :transition "slidedown" :duration {popup_revealed == "brightness" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (brightness_popup)))))

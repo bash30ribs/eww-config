@@ -57,13 +57,13 @@
 (defwidget bar_left []
   (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 0 :valign "center"
     (bar_workspaces)
-    (revealer :reveal {active_win.submap != ""} :transition "none" :duration "0ms" :valign "center"
+    (revealer :reveal {active_win.submap != ""} :transition "crossfade" :duration "160ms" :valign "center"
       (box :orientation "h" :space-evenly false :valign "center"
         (box :style "min-width: 18px;")
         (box :class "bar-submap-pill" :valign "center"
           (label :class "bar-submap-text" :valign "center" :text {active_win.submap}))))
     (bar_media_pill)
-    (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "none" :duration "0ms" :valign "center"
+    (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "crossfade" :duration "160ms" :valign "center"
       (box :orientation "h" :space-evenly false :valign "center"
         (box :style "min-width: 18px;")
         (label :class "bar-win-title" :valign "center" :show-truncated false :text {active_win.title})))))
@@ -100,17 +100,18 @@
       :onclick "~/.config/eww/scripts/popup.sh toggle network"
       (label :class "bar-icon" :valign "center" :show-truncated false :text {network.icon}))
 
-    ;; Audio (slashed speaker + dimmed % when muted)
+    ;; Audio (slashed speaker + dimmed % when muted; subtle mic live dot when capturing)
     (button
       :valign "center"
       :class {audio.muted ? "bar-btn dim muted" : "bar-btn on"}
       :timeout "1s"
-      :tooltip "Volume (Right-click mute)"
+      :tooltip {audio.mic_in_use ? "Volume · Mic active: ${audio.mic_app} (Right-click mute)" : "Volume (Right-click mute)"}
       :onclick "~/.config/eww/scripts/popup.sh toggle audio"
       :onrightclick "~/.config/eww/scripts/audio.sh mute"
       (box :orientation "h" :space-evenly false :spacing 5 :valign "center"
         (label :class "bar-icon" :valign "center" :show-truncated false :text {audio.icon})
-        (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%")))
+        (label :class "bar-num" :valign "center" :show-truncated false :text "${audio.vol}%")
+        (label :class "bar-icon-sm bar-mic-dot" :valign "center" :show-truncated false :visible {audio.mic_in_use} :text {audio.mic_muted ? "󰍭" : "󰍬"})))
 
     ;; Display
     (button
@@ -177,31 +178,31 @@
           :duration "175ms"
           :valign "center"
           (bar_left))
-        ;; Center slot: Dynamic Island width morph + fast-out/bloom-in swap (no text collision)
+        ;; Center slot: Dynamic Island width morph + crisp 0.3s Time peek swap (no text collision)
         ;; Expanded -> always Clock; Collapsed while playing -> 10s Song <-> 0.3s Time peek
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
           :transition "slideright"
-          :duration {bar_expanded ? "175ms" : "90ms"}
+          :duration {bar_expanded ? "175ms" : "65ms"}
           :valign "center"
           :halign "center"
           (revealer
             :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
             :transition "crossfade"
-            :duration {bar_expanded ? "0ms" : (!media.notch_show_song ? "95ms" : "35ms")}
+            :duration {bar_expanded ? "0ms" : (!media.notch_show_song ? "65ms" : "30ms")}
             :valign "center"
             :halign "center"
             (bar_clock)))
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
           :transition "slideleft"
-          :duration "105ms"
+          :duration "75ms"
           :valign "center"
           :halign "center"
           (revealer
             :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
             :transition "crossfade"
-            :duration {(!bar_expanded && media.notch_show_song) ? "105ms" : "35ms"}
+            :duration {(!bar_expanded && media.notch_show_song) ? "75ms" : "30ms"}
             :valign "center"
             :halign "center"
             (bar_notch_song)))
@@ -215,13 +216,13 @@
         (revealer
           :reveal {notif.active}
           :transition "slideright"
-          :duration "240ms"
+          :duration "150ms"
           :valign "center"
           :halign "center"
           (revealer
             :reveal {notif.active}
             :transition "crossfade"
-            :duration "220ms"
+            :duration "150ms"
             :valign "center"
             :halign "center"
             (bar_notif)))

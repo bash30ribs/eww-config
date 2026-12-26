@@ -1,13 +1,19 @@
-// Minimal monochrome bottom OSD capsule (instant, zero animation lag)
+// Smooth animated bottom OSD capsule
 
 .osd-card {
   background-color: rgba(12, 13, 17, 0.96);
   color: $fg-primary;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
   outline: none;
   border-radius: 999px;
-  padding: 8px 18px;
+  padding: 9px 18px;
   box-shadow: none;
+  opacity: 0.0;
+  transition: opacity 110ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.visible {
+    opacity: 1.0;
+  }
 }
 
 .osd-icon {
@@ -26,4 +32,9 @@
   min-width: 42px;
   color: $fg-primary;
   font-feature-settings: "tnum";
+}
+
+// Progress meter glides smoothly across discrete steps and gestures
+.osd-progress trough progress {
+  transition: min-width 110ms cubic-bezier(0.22, 1, 0.36, 1);
 }

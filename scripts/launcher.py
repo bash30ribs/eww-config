@@ -469,7 +469,8 @@ def build_results(mode, query):
                     "action": c["cmd"],
                 }))
         results.sort(key=lambda t: (-t[0], t[1]["name"].lower()))
-        items = [r for _, r in results[:11]]
+        # No query: show every command alphabetically, not a truncated set.
+        items = [r for _, r in (results if not eff_q else results[:11])]
         if eff_q:
             items.append({
                 "id": f"run:{eff_q}",
@@ -482,20 +483,45 @@ def build_results(mode, query):
             })
         return eff_mode, items
 
-    # Apps mode (with recency boost)
-    for a in load_apps():
+    # Apps mode. With no query, the drawer is a browsable app list:
+    # most-launched apps first (ties alphabetical), then every remaining
+    # app in alphabetical order. Nothing is hidden behind typing.
+    def app_item(a):
+        return {
+            "id": a["id"],
+            "kind": "app",
+            "name": safe_label(a["name"], 42),
+            "sub": safe_label(a["sub"], 48),
+            "icon": a["icon"],
+            "glyph": a["glyph"],
+            "action": a["desktop_id"],
+        }
+
+    apps = load_apps()
+    if not ql:
+        def launch_count(a):
+            try:
+                return int(recent.get(a["id"], 0))
+            except (TypeError, ValueError):
+                return 0
+
+        frequent = sorted(
+            (a for a in apps if launch_count(a) > 0),
+            key=lambda a: (-launch_count(a), a["name"].lower()),
+        )
+        frequent_ids = {a["id"] for a in frequent}
+        rest = sorted(
+            (a for a in apps if a["id"] not in frequent_ids),
+            key=lambda a: a["name"].lower(),
+        )
+        return eff_mode, [app_item(a) for a in frequent + rest]
+
+    # Searching keeps relevance first, with launch frequency as a boost.
+    for a in apps:
         sc = score_item(ql, a["name"], a["sub"], f"{a['desktop_id']} {a['keywords']}")
         if sc > 0:
             boost = min(300, int(recent.get(a["id"], 0)) * 20)
-            results.append((sc + boost, {
-                "id": a["id"],
-                "kind": "app",
-                "name": safe_label(a["name"], 42),
-                "sub": safe_label(a["sub"], 48),
-                "icon": a["icon"],
-                "glyph": a["glyph"],
-                "action": a["desktop_id"],
-            }))
+            results.append((sc + boost, app_item(a)))
     results.sort(key=lambda t: (-t[0], t[1]["name"].lower()))
     return eff_mode, [r for _, r in results[:12]]
 
@@ -625,8 +651,12 @@ def exec_item(item_id):
     subprocess.run(["hyprctl", "dispatch", 'hl.dsp.submap("reset")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
     osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
-    # Retract the notch smoothly while launching the app immediately in parallel
-    subprocess.Popen([popup_sh, "close-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # For internal Eww actions/popups or quick clipboard math, dismiss immediately
+    # so closing popup_launcher never closes the newly triggered popup or backdrop.
+    if item_id.startswith(("calc:", "win:", "cmd:")):
+        subprocess.run([popup_sh, "close-all"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.Popen([popup_sh, "close-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     env = _launch_env()
 
     if item_id.startswith("calc:"):
@@ -781,6 +811,19 @@ def main():
         _clear_ready()
         direction = sys.argv[2] if len(sys.argv) > 2 else "down"
         move_sel(1 if direction == "down" else -1)
+    elif cmd == "type":
+        _clear_ready()
+        ch = sys.argv[2] if len(sys.argv) > 2 else ""
+        q = read_file_str(QUERY_FILE, "") + ch
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write(q)
+        push(None, q, update_query=True, sel=0)
+    elif cmd == "backspace":
+        _clear_ready()
+        q = read_file_str(QUERY_FILE, "")[:-1]
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write(q)
+        push(None, q, update_query=True, sel=0)
     elif cmd == "search":
         _clear_ready()
         q = " ".join(sys.argv[2:])

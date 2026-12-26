@@ -7,7 +7,7 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
@@ -17,7 +17,7 @@
             :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
     ;; Fold 2: Mode Selector
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
         (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
           (button :class {snip_mode == "rect" ? "seg-btn active" : "seg-btn"}
@@ -28,7 +28,7 @@
             :onclick "~/.config/eww/scripts/snipping.sh mode full" "󰍹  Full"))))
 
     ;; Fold 3: Delay + Options
-    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "160ms"
+    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 12px;"
         (centerbox :orientation "h"
           (label :class "meta-text" :halign "start" :valign "center" :text "Delay")
@@ -48,15 +48,19 @@
             :onclick "~/.config/eww/scripts/snipping.sh toggle-annot"
             {snip_annot ? "󰏫  Annotate On" : "󰏫  Annotate Off"}))))
 
-    ;; Fold 4: Primary Capture & Screen Recording Buttons
-    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "170ms"
-      (box :class "fold-band" :orientation "h" :space-evenly true :spacing 8 :style "padding-top: 12px;"
+    ;; Fold 4: Primary Capture, Screen Recording & Color Picker Buttons
+    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "145ms"
+      (box :class "fold-band" :orientation "h" :space-evenly true :spacing 6 :style "padding-top: 12px;"
         (button :class "pill-btn active snip-go-btn"
           :onclick "~/.config/eww/scripts/snipping.sh capture ${snip_mode}"
           "󰄀  ${snip_mode == 'rect' ? 'Region' : (snip_mode == 'window' ? 'Window' : 'Screen')}")
         (button :class {snip_recording ? "cc-toggle snip-rec-btn recording" : "cc-toggle snip-rec-btn"}
           :onclick "~/.config/eww/scripts/snipping.sh record ${snip_mode}"
-          {snip_recording ? "󰓛  Stop" : "󰑊  Record"})))))
+          {snip_recording ? "󰓛  Stop" : "󰑊  Record"})
+        (button :class "cc-toggle"
+          :tooltip "Pick color from screen (Super+Shift+P)"
+          :onclick "~/.config/eww/scripts/snipping.sh pick-color"
+          "󰌁  Color")))))
 
 (defwindow popup_snip
   :monitor 0
@@ -64,5 +68,5 @@
   :stacking "overlay"
   :focusable false
   :namespace "eww-popup"
-  (revealer :reveal {popup_revealed == "snip"} :transition "slidedown" :duration "260ms"
+  (revealer :reveal {popup_revealed == "snip"} :transition "slidedown" :duration {popup_revealed == "snip" ? "200ms" : "180ms"}
     (snip_popup)))

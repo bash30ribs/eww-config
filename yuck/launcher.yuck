@@ -1,29 +1,29 @@
 ;; ============================================================================
 ;; Minimal Monochrome Spotlight App Drawer / Launcher (4-Mode)
-;; Handoffs seamlessly from y=0 notch pill -> drops -> blooms -> fades content.
-;; Never shrinks horizontally while content is visible (zero squish/clipping).
+;; Seamless y=0 notch pill -> drop -> empty obsidian bloom -> content crossfade.
+;; Always keeps (input) realized & focused from Frame 0 with zero layout jump.
 ;; ============================================================================
 
 (defwidget launcher_popup []
   (box :class "launcher-wrap" :orientation "v" :space-evenly false :valign "start"
     ;; Vertical drop glide directly from y=0 (notch) to target y=104px
-    (revealer :reveal {launcher_stage >= 1} :transition "slidedown" :duration {launcher_stage >= 1 ? "120ms" : "115ms"}
+    (revealer :reveal {launcher_stage >= 1} :transition "slidedown" :duration {launcher_stage >= 1 ? "115ms" : "120ms"}
       (box :class "launcher-drop-spacer"))
 
     ;; Outer obsidian shell: y=0 pill matches active bar_style; blooms cleanly to 560px drawer
     (box :class {launcher_stage >= 2 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open" : (launcher_stage == 1 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} drop" : "popup-card launcher-card style-${bar_style} theme-${bar_theme}")}
          :style {bar_theme == "wall" ? (launcher_stage >= 2 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
          :orientation "v" :space-evenly false :spacing 0 :valign "start"
-      ;; Input is ALWAYS realized & focused from frame 0; visuals stay opacity 0 until launcher_content=true
+      ;; Search field stays mapped & focusable from Frame 0; zero vertical jump on first keypress
       (box :class {launcher_content ? "launcher-search-row visible" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
         (input :class {launcher_content ? "launcher-input visible" : "launcher-input"} :hexpand true :value launcher_query
           :onchange "~/.config/eww/scripts/launcher.py search '{}'"
           :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
       ;; Outer height revealer stays 0px in stage 0/1 (exact 36px y=0 pill); inner crossfade
-      ;; keeps text/tabs hidden during width morph & fades cleanly at full 560px width.
-      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration {launcher_stage >= 2 ? "115ms" : "105ms"}
-        (revealer :reveal {launcher_content} :transition "crossfade" :duration {launcher_content ? "75ms" : "50ms"}
+      ;; keeps text/tabs invisible during width bloom & fades out FIRST before collapse.
+      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration {launcher_stage >= 2 ? "125ms" : "110ms"}
+        (revealer :reveal {launcher_content} :transition "crossfade" :duration {launcher_content ? "80ms" : "50ms"}
           (box :class {launcher_content ? "launcher-body launcher-fade visible" : "launcher-body launcher-fade"} :orientation "v" :space-evenly false :spacing 10
             ;; Mode Tabs (Tab / Shift+Tab cycles modes)
             (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
@@ -42,7 +42,7 @@
               (box :class "launcher-results-stage" :orientation "v" :space-evenly false :spacing 6
                 (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
                   :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
-                (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
+                (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 3 :class "launcher-list"
                   (for item in {launcher_data.items}
                     (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
                       :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
@@ -59,7 +59,7 @@
 
 (defwindow popup_launcher
   :monitor 0
-  :geometry (geometry :x "0px" :y "0px" :width "620px" :height "580px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "0px" :width "620px" :height "576px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-launcher"

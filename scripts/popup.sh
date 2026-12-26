@@ -27,7 +27,7 @@ CLIP_STEP_TICKS="${CLIP_STEP_TICKS:-4}"
 CLIP_RESET_MS="${CLIP_RESET_MS:-420}"
 CLIP_COOLDOWN_MS="${CLIP_COOLDOWN_MS:-750}"
 AUTO_CLOSE_SEC="${POPUP_AUTO_CLOSE_SEC:-2}"
-ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_launcher popup_snip popup_notifs)
+ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_launcher popup_snip popup_notifs popup_keybinds)
 
 with_lock() {
   exec 8>"$POPUP_LOCK"
@@ -93,13 +93,20 @@ run_fold_cascade() {
   echo "$tok" > "$FOLD_TOKEN"
   (
     exec 8>&-
-    # Let GTK3 paint frame 0 collapsed flush under the origin pill, then roll out
-    # in one continuous GPU-smooth sweep (zero jerky multi-step height thrashing).
-    sleep 0.012
-    if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
-      exit 0
-    fi
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=4 >/dev/null 2>&1 || exit 0
+    _alive() { [[ -r "$FOLD_TOKEN" && "$(< "$FOLD_TOKEN")" == "$tok" ]]; }
+    # Paint frame 0 collapsed flush under the origin pill, then unroll top-down smoothly
+    sleep 0.010
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || exit 0
+    sleep 0.018
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=2 >/dev/null 2>&1 || exit 0
+    sleep 0.018
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=3 >/dev/null 2>&1 || exit 0
+    sleep 0.018
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=4 >/dev/null 2>&1 || exit 0
   ) </dev/null >/dev/null 2>&1 &
 }
 
@@ -125,7 +132,7 @@ close_all_now() {
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
@@ -136,9 +143,8 @@ close_all_now() {
 }
 
 open_launcher_seq() {
-  local active="$1" ready=0 tok
+  local active="$1" tok
   kill_launcher_anim
-  [[ -e "$LAUNCHER_READY_FILE" ]] && ready=1
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
   echo "opening" > "$LAUNCHER_STATE_FILE"
@@ -146,14 +152,10 @@ open_launcher_seq() {
   : > "$LAUNCHER_OPEN_FLAG"
   close_from_snapshot "$active" "popup_launcher" 0 1
   clear_open_flags
-  if (( ready == 0 )); then
-    printf 'apps' > "$STATE_DIR/eww-launcher-mode"
-    : > "$STATE_DIR/eww-launcher-query"
-    eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
-    ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" open-bg ) </dev/null >/dev/null 2>&1 &
-  else
-    eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
-  fi
+  printf 'apps' > "$STATE_DIR/eww-launcher-mode"
+  : > "$STATE_DIR/eww-launcher-query"
+  eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
+  ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" open-bg ) </dev/null >/dev/null 2>&1 &
   # Step 0: map backdrop & popup_launcher at y=0 OVER the still-visible top notch (zero blank gap!)
   if grep -q "^popup_backdrop:" <<< "$active"; then
     if ! grep -q "^popup_launcher:" <<< "$active"; then
@@ -170,16 +172,13 @@ open_launcher_seq() {
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    # Wait one frame for compositor map at y=0, then swap off notch & start smooth drop
-    sleep 0.006
+    sleep 0.008
     _check || exit 0
     eww_cmd update launcher_active=true launcher_stage=1
-    # Overlap empty-card bloom right into drop glide (zero hard stop, zero Pango relayout)
-    sleep 0.032
+    sleep 0.036
     _check || exit 0
     eww_cmd update launcher_stage=2
-    # Crossfade tabs/search/rows ONCE shell reaches ~90% size
-    sleep 0.082
+    sleep 0.095
     _check || exit 0
     echo "open" > "$LAUNCHER_STATE_FILE"
     eww_cmd update launcher_content=true
@@ -188,27 +187,30 @@ open_launcher_seq() {
 }
 
 retract_launcher_async() {
-  local tok
+  local tok fast="${1:-0}"
   kill_launcher_anim
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
   echo "closing" > "$LAUNCHER_STATE_FILE"
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
   leave_launcher_submap
-  # Step 1: crossfade inner content to opacity 0 while holding FULL 560x444 shape (zero guillotine squish!)
   eww_cmd update launcher_content=false active_popup=""
+  if (( fast == 1 )); then
+    rm -f "$LAUNCHER_ANIM_TOKEN" "$LAUNCHER_ANIM_PID" "$LAUNCHER_STATE_FILE"
+    eww_cmd update launcher_stage=0 launcher_active=false
+    eww_cmd close popup_launcher popup_backdrop
+    return
+  fi
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
     sleep 0.052
     _check || exit 0
-    # Step 2: collapse empty obsidian shell cleanly into pill AND glide smoothly up to y=0 in ONE motion
     eww_cmd update launcher_stage=0
-    # Step 3: restore top notch under arriving y=0 pill, then close cleanly
-    sleep 0.118
+    sleep 0.125
     _check || exit 0
     eww_cmd update launcher_active=false
-    sleep 0.012
+    sleep 0.015
     _check || exit 0
     force_lock
     if _check; then
@@ -230,7 +232,7 @@ retract_and_close_async() {
   eww_cmd update popup_fold=0 popup_revealed=""
   (
     exec 8>&-
-    sleep 0.16
+    sleep 0.195
     if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
       force_lock
       if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
@@ -271,6 +273,7 @@ popup_width() {
     clipboard)  echo 704 ;;
     snip)       echo 344 ;;
     launcher)   echo 560 ;;
+    keybinds)   echo 600 ;;
     *)          echo 300 ;;
   esac
 }
@@ -308,7 +311,7 @@ PY
   )
   # If clicked on/near the top bar, anchor directly beneath the clicked button.
   # For centered overlays (launcher/clipboard/snip) or hotkey launches, center cleanly.
-  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" ]] && (( cy <= 56 )); then
+  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" && "$name" != "keybinds" ]] && (( cy <= 56 )); then
     pos_x=$(( cx - w / 2 ))
   else
     pos_x=$(( (mon_w - w) / 2 ))
@@ -318,7 +321,7 @@ PY
   (( pos_x < 12 )) && pos_x=12
   (( pos_x > max_x )) && pos_x=$max_x
   local origin_x
-  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" ]] && (( cy <= 56 )); then
+  if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" && "$name" != "keybinds" ]] && (( cy <= 56 )); then
     origin_x=$(( cx - pos_x - 16 ))
   else
     origin_x=$(( w / 2 - 16 ))
@@ -362,6 +365,7 @@ refresh_popup() {
       ;;
     snip)       "$HOME/.config/eww/scripts/snipping.sh" state >/dev/null 2>&1 || true ;;
     notifs)     "$HOME/.config/eww/scripts/notify.sh" refresh >/dev/null 2>&1 || true ;;
+    keybinds)   eww_cmd update keybinds_data="$("$HOME/.config/eww/scripts/keybinds.py")" ;;
   esac
 }
 
@@ -394,8 +398,8 @@ open_target_fast() {
     run_fold_cascade "$name"
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
-  # Launcher & Snipping HUD stay open until acted on, Esc, or backdrop clicked
-  if [[ "$name" != "launcher" && "$name" != "snip" ]]; then
+  # Launcher, Snipping HUD, & Keybind Cheatsheet stay open until acted on or dismissed
+  if [[ "$name" != "launcher" && "$name" != "snip" && "$name" != "keybinds" ]]; then
     schedule_popup_close
   else
     rm -f "$POPUP_TOKEN"
@@ -476,6 +480,9 @@ case "$cmd" in
     ;;
   toggle)
     name="${2:-}"
+    if [[ "$name" == "powermenu" ]]; then
+      exec "$0" powermenu
+    fi
     target="popup_${name}"
     with_lock
     active=$(eww_query active-windows)

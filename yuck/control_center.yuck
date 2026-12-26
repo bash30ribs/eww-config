@@ -7,7 +7,7 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header + Power Profile Switcher
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -23,9 +23,9 @@
           (button :class {sysinfo.profile == "performance" ? "seg-btn active" : "seg-btn"}
             :onclick "~/.config/eww/scripts/sysinfo.sh profile performance" "Turbo"))))
 
-    ;; Fold 2: Metrics Strip + Peak Sparkline
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
-      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 11px;"
+    ;; Fold 2: Metrics Strip + Peak Sparkline + GPU/Fan Telemetry
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
+      (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8 :style "padding-top: 11px;"
         (box :class "metrics-strip" :orientation "h" :space-evenly false
           (box :class "metric-col" :orientation "v" :hexpand true :space-evenly false :spacing 4
             (label :class "metric-label" :text "CPU")
@@ -49,10 +49,14 @@
           (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
             (label :class "peak-name" :limit-width 16 :text {sysinfo.peak_name})
             (label :class "peak-cpu" :text {sysinfo.peak_cpu})))
+        (centerbox :orientation "h" :visible {sysinfo.gpu_temp > 0}
+          (label :class "meta-text" :halign "start" :text "GPU ${sysinfo.gpu_temp}°")
+          (box)
+          (label :class "meta-text" :halign "end" :text "Fans ${sysinfo.fan_label}"))
         (box :class "divider")))
 
-    ;; Fold 3: 2x2 Quick Toggles
-    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "160ms"
+    ;; Fold 3: 2x3 Quick Toggles
+    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 11px;"
         (box :orientation "h" :space-evenly true :spacing 6
           (button :class {sysinfo.dnd ? "cc-toggle active" : "cc-toggle"}
@@ -65,12 +69,19 @@
           (button :class {sysinfo.keep_awake ? "cc-toggle active" : "cc-toggle"}
             :onclick "~/.config/eww/scripts/sysinfo.sh toggle-keepawake"
             (label :text {sysinfo.keep_awake ? "󰅶  Awake" : "󰒲  Keep Awake"}))
+          (button :class {sysinfo.night_light ? "cc-toggle active" : "cc-toggle"}
+            :onclick "~/.config/eww/scripts/sysinfo.sh toggle-nightlight"
+            (label :text {sysinfo.night_light ? "󰌵  Night On" : "󰖨  Night Light"})))
+        (box :orientation "h" :space-evenly true :spacing 6
+          (button :class {audio.mic_muted ? "cc-toggle active" : "cc-toggle"}
+            :onclick "~/.config/eww/scripts/osd.sh mic-mute"
+            (label :text {audio.mic_muted ? "󰍭  Mic Off" : "󰍬  Mic ${audio.mic_vol}%"}))
           (button :class "cc-toggle"
             :onclick "~/.config/eww/scripts/popup.sh toggle snip"
             (label :text "󰄀  Snip")))))
 
     ;; Fold 4: Bar Style, Theme Switcher & Action Row
-    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "170ms"
+    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "145ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 11px;"
         (box :orientation "v" :space-evenly false :spacing 6
           (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
@@ -94,8 +105,11 @@
             :onclick "~/.config/eww/scripts/popup.sh toggle notifs"
             (label :text {notif.count > 0 ? "󰂚  Notifs (${notif.count})" : "󰂚  Notifs"}))
           (button :class "action-row"
+            :onclick "~/.config/eww/scripts/popup.sh toggle keybinds"
+            (label :text "󰌌  Keys"))
+          (button :class "action-row"
             :onclick "~/.config/eww/scripts/popup.sh close-all && kitty -e btop &"
-            (label :text "󰆍  Activity  ›")))))))
+            (label :text "󰆍  btop")))))))
 
 (defwindow popup_cc
   :monitor 0
@@ -106,7 +120,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "cc"} :transition "slidedown" :duration "260ms"
+    (revealer :reveal {popup_revealed == "cc"} :transition "slidedown" :duration {popup_revealed == "cc" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (cc_popup)))))

@@ -27,24 +27,25 @@
         :timeout "2s"
         :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
 
-    ;; Session View (snug fit around the 4 buttons — zero wasted horizontal space)
-    (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :space-evenly false :spacing 10
-      (button :class {pm_sel == 0 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh lock"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰌾")
-          (label :class "pm-tile-label" :text "Lock")))
-      (button :class {pm_sel == 1 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh logout"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰍃")
-          (label :class "pm-tile-label" :text "Log Out")))
-      (button :class {pm_sel == 2 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh reboot"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰑓")
-          (label :class "pm-tile-label" :text "Restart")))
-      (button :class {pm_sel == 3 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
-        (box :orientation "v" :space-evenly false :spacing 4
-          (label :class "pm-tile-icon" :text "󰐥")
-          (label :class "pm-tile-label" :text "Power Off"))))
+    ;; Session View (animated fold so tab switching glides rather than hard-snapping)
+    (revealer :reveal {pm_tab == "session"} :transition "slidedown" :duration "140ms"
+      (box :class "pm-session" :orientation "h" :halign "center" :space-evenly false :spacing 10
+        (button :class {pm_sel == 0 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh lock"
+          (box :orientation "v" :space-evenly false :spacing 4
+            (label :class "pm-tile-icon" :text "󰌾")
+            (label :class "pm-tile-label" :text "Lock")))
+        (button :class {pm_sel == 1 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh logout"
+          (box :orientation "v" :space-evenly false :spacing 4
+            (label :class "pm-tile-icon" :text "󰍃")
+            (label :class "pm-tile-label" :text "Log Out")))
+        (button :class {pm_sel == 2 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh reboot"
+          (box :orientation "v" :space-evenly false :spacing 4
+            (label :class "pm-tile-icon" :text "󰑓")
+            (label :class "pm-tile-label" :text "Restart")))
+        (button :class {pm_sel == 3 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
+          (box :orientation "v" :space-evenly false :spacing 4
+            (label :class "pm-tile-icon" :text "󰐥")
+            (label :class "pm-tile-label" :text "Power Off")))))
 
     ;; Media View (always visible container — empty [] on Session avoids Eww hidden-for collapse bug)
     (eventbox
@@ -65,5 +66,5 @@
   :stacking "overlay"
   :focusable false
   :namespace "eww-powermenu"
-  (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration "220ms"
+  (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration {popup_revealed == "powermenu" ? "200ms" : "180ms"}
     (pm_widget)))

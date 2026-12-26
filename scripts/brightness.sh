@@ -80,6 +80,18 @@ case "$cmd" in
     brightnessctl -c backlight set "${step}%-" >/dev/null 2>&1 || true
     eww_cmd update brightness="$(get_state)"
     ;;
+  cycle)
+    cur=$(get_pct)
+    if (( cur < 35 )); then
+      next=60
+    elif (( cur < 85 )); then
+      next=100
+    else
+      next=25
+    fi
+    brightnessctl -c backlight set "${next}%" >/dev/null 2>&1 || true
+    eww_cmd update brightness="$(get_state)"
+    ;;
   set-hz)
     next="${2:-60}"
     st=$(get_state)

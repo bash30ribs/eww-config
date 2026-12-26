@@ -25,6 +25,22 @@ get_val() {
   [[ -r "$f" ]] && tr -d '[:space:]' < "$f" || echo "$def"
 }
 
+suspend_shader() {
+  local sh
+  sh=$(hyprctl getoption decoration:screen_shader 2>/dev/null | awk -F'str: ' 'NF>1{print $2; exit}' || echo "")
+  if [[ -n "$sh" && "$sh" != "[[EMPTY]]" && "$sh" != *"[EMPTY]"* ]]; then
+    hyprctl eval 'hl.config({ decoration = { screen_shader = "" } })' >/dev/null 2>&1 || true
+    printf '%s' "$sh"
+  fi
+}
+
+restore_shader() {
+  local sh="${1:-}"
+  if [[ -n "$sh" && -r "$sh" ]]; then
+    hyprctl eval "hl.config({ decoration = { screen_shader = \"$sh\" } })" >/dev/null 2>&1 || true
+  fi
+}
+
 is_recording() {
   if [[ -r "$REC_PID_FILE" ]]; then
     local pid comm
@@ -138,11 +154,42 @@ case "$cmd" in
     # BEFORE grim so active notch notifications & menus are captured cleanly pixel-for-pixel.
     ts=$(date +%Y%m%d-%H%M%S)
     out="$SHOT_DIR/screenshot-${ts}.png"
+    saved_sh=$(suspend_shader)
     grim "$out"
+    restore_shader "$saved_sh"
     if [[ -s "$out" ]]; then
       wl-copy --type image/png < "$out" >/dev/null 2>&1 || true
       ( "$SCRIPTS/clipboard.sh" sync >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
       notify-send -a "Screenshot" -r 992 "Screenshot Saved" "$(basename "$out")" >/dev/null 2>&1 || true
+    fi
+    ;;
+  instant-region)
+    ts=$(date +%Y%m%d-%H%M%S)
+    out="$SHOT_DIR/screenshot-${ts}.png"
+    geom=$(slurp 2>/dev/null || true)
+    [[ -z "$geom" ]] && exit 0
+    saved_sh=$(suspend_shader)
+    grim -g "$geom" "$out"
+    restore_shader "$saved_sh"
+    if [[ -s "$out" ]]; then
+      wl-copy --type image/png < "$out" >/dev/null 2>&1 || true
+      ( "$SCRIPTS/clipboard.sh" sync >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+      notify-send -a "Screenshot" -r 992 "Region Copied" "$(basename "$out")" >/dev/null 2>&1 || true
+    fi
+    ;;
+  pick-color)
+    "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
+    if ! command -v hyprpicker >/dev/null 2>&1; then
+      "$SCRIPTS/osd.sh" show "󰀨" "hyprpicker missing" -1 >/dev/null 2>&1 &
+      exit 1
+    fi
+    saved_sh=$(suspend_shader)
+    hex=$(hyprpicker -a -n 2>/dev/null || true)
+    restore_shader "$saved_sh"
+    hex=$(tr -d '[:space:]' <<< "$hex")
+    if [[ -n "$hex" ]]; then
+      ( "$SCRIPTS/clipboard.sh" sync >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+      "$SCRIPTS/osd.sh" show "󰌁" "$hex" -1 >/dev/null 2>&1 &
     fi
     ;;
   stop-record)
@@ -257,16 +304,22 @@ case "$cmd" in
         rect)
           geom=$(slurp 2>/dev/null || true)
           [[ -z "$geom" ]] && exit 0
+          saved_sh=$(suspend_shader)
           grim "${args[@]}" -g "$geom" "$out"
+          restore_shader "$saved_sh"
           ;;
         window)
           rects=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' 2>/dev/null || true)
           geom=$(slurp <<< "$rects" 2>/dev/null || true)
           [[ -z "$geom" ]] && exit 0
+          saved_sh=$(suspend_shader)
           grim "${args[@]}" -g "$geom" "$out"
+          restore_shader "$saved_sh"
           ;;
         full)
+          saved_sh=$(suspend_shader)
           grim "${args[@]}" "$out"
+          restore_shader "$saved_sh"
           ;;
       esac
 

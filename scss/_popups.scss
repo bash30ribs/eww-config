@@ -175,6 +175,7 @@
   font-size: 14px;
   color: $fg-primary;
   background-color: $bg-surface;
+  transition: background-color 120ms ease, color 120ms ease;
 
   &:hover {
     background-color: $bg-surface-hover;
@@ -206,9 +207,8 @@
   border-radius: 8px;
   padding: 6px 10px;
   background-color: transparent;
-  // Tap Pill Glide: quick front lead, soft trailing settle
-  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              color $motion-interaction;
 
   &:hover {
     color: $fg-primary;
@@ -898,8 +898,10 @@
   }
 }
 
-// 4-Mode Spotlight App Drawer / Launcher
-// Shell geometry matches y=0 notch pill at rest -> drops -> blooms -> fades content cleanly.
+// App drawer / launcher
+// The shell starts as the notch pill, drops into place, expands, and only
+// then fades its content in. Geometry and content use separate motion
+// tokens so text is never resized while it is visible.
 .launcher-wrap {
   background-color: transparent;
 }
@@ -923,14 +925,13 @@
   border-bottom-right-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-top-color: transparent;
-  // Close curve: morphs EMPTY obsidian card cleanly back to y=0 pill (zero text relayout)
-  transition: margin-left 115ms cubic-bezier(0.4, 0, 0.2, 1),
-              margin-right 115ms cubic-bezier(0.4, 0, 0.2, 1),
-              margin-bottom 115ms cubic-bezier(0.4, 0, 0.2, 1),
-              padding 110ms cubic-bezier(0.4, 0, 0.2, 1),
-              border-radius 110ms cubic-bezier(0.4, 0, 0.2, 1),
-              border-top-color 100ms ease,
-              background-color 105ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: margin-left $motion-rise,
+              margin-right $motion-rise,
+              margin-bottom $motion-rise,
+              padding $motion-rise,
+              border-radius $motion-rise,
+              border-top-color 95ms ease,
+              background-color $motion-rise;
 
   &.style-island:not(.drop):not(.open) {
     margin-top: 5px;
@@ -953,7 +954,13 @@
     min-height: 36px;
     padding: 2px 12px;
     border-radius: 18px;
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.14);
+    transition: margin-left $motion-fall,
+                margin-right $motion-fall,
+                margin-bottom $motion-fall,
+                padding $motion-fall,
+                border-radius $motion-fall,
+                border-color $motion-fall;
   }
 
   &.open {
@@ -967,14 +974,13 @@
     background-color: $bg-popup;
     border-color: $hairline;
     border-top-color: rgba(255, 255, 255, 0.28);
-    // Open curve: silky 165Hz cubic-bezier on empty card shell
-    transition: margin-left 115ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-right 115ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-bottom 115ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 110ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 110ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-top-color 105ms ease,
-                background-color 105ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: margin-left $motion-bloom,
+                margin-right $motion-bloom,
+                margin-bottom $motion-bloom,
+                padding $motion-bloom,
+                border-radius $motion-bloom,
+                border-top-color 110ms ease,
+                background-color $motion-bloom;
   }
 }
 
@@ -984,11 +990,11 @@
 
 .launcher-fade {
   opacity: 0.0;
-  transition: opacity 55ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity $motion-content-exit;
 
   &.visible {
     opacity: 1.0;
-    transition: opacity 80ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity $motion-content-enter;
   }
 }
 
@@ -999,11 +1005,11 @@
   border-radius: 12px;
   padding: 0px 4px;
   min-height: 0px;
-  transition: opacity 50ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity $motion-content-exit;
 
   &.visible {
     opacity: 1.0;
-    transition: opacity 75ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity $motion-content-enter;
   }
 }
 
@@ -1044,12 +1050,14 @@
 }
 
 .launcher-row {
-  padding: 8px 10px;
+  // Six rows plus the position label must fit the 318px results stage;
+  // taller rows were squeezed out of layout and the names vanished.
+  padding: 6px 10px;
   border-radius: 10px;
   background-color: transparent;
   border: 1px solid transparent;
-  transition: background-color 110ms ease,
-              border-color 110ms ease;
+  transition: background-color $motion-interaction,
+              border-color $motion-interaction;
 
   &:hover,
   &:focus {
@@ -1063,8 +1071,8 @@
 }
 
 .launcher-icon-wrap {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 28px;
+  min-height: 28px;
   border-radius: 8px;
   background-color: $bg-surface;
 }
@@ -1116,8 +1124,58 @@
     background-color: rgba(242, 109, 109, 0.24);
     border-color: $accent-crit;
     color: $accent-crit;
-    animation: crit-pulse 1.4s ease-in-out infinite;
   }
+}
+
+// Mic Live Privacy Indicator
+.mic-use-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: $accent-crit;
+}
+
+// Wi-Fi QR Code Share Card
+.wifi-qr-card {
+  background-color: $bg-surface;
+  border: 1px solid $hairline;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+// Hyprland Keybinds & Gestures HUD
+.kb-card {
+  padding: 14px 16px;
+}
+
+.kb-scroll {
+  min-height: 410px;
+}
+
+.kb-row {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background-color: $bg-surface;
+  transition: background-color 110ms ease;
+
+  &:hover {
+    background-color: $bg-surface-hover;
+  }
+}
+
+.kb-desc {
+  font-size: 12px;
+  color: $fg-primary;
+}
+
+.kb-key {
+  font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 2px 7px;
 }
 
 // Notification History Center

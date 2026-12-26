@@ -10,19 +10,26 @@
       (label :class "clip-empty" :text "Nothing playing"))
 
     (box :visible {media.active} :orientation "v" :space-evenly false :spacing 0
-      ;; Fold 1: Art + Song Name
-      (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
-        (box :class "fold-band" :orientation "h" :space-evenly false :spacing 12 :valign "center"
-          (box :class "media-art"
-            :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
-            (label :class "media-art-fallback" :visible {media.art == ""} :text {media.app_glyph}))
-          (box :orientation "v" :space-evenly false :hexpand true :valign "center"
-            (label :class "media-title" :halign "start" :limit-width 24 :text {media.title}))))
+      ;; Fold 1: Art + Song Name + Multi-Player Switcher
+      (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+        (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8
+          (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
+            (box :class "media-art"
+              :style {media.art != "" ? "background-image: url('${media.art}');" : ""}
+              (label :class "media-art-fallback" :visible {media.art == ""} :text {media.app_glyph}))
+            (box :orientation "v" :space-evenly false :hexpand true :valign "center" :spacing 2
+              (label :class "media-title" :halign "start" :limit-width 24 :text {media.title})
+              (label :class "media-artist" :halign "start" :visible {media.artist != ""} :limit-width 26 :text {media.artist})))
+          (box :orientation "h" :space-evenly false :spacing 4 :visible {media.multi_player}
+            (for p in {media.players}
+              (button :class {p.active ? "pill-btn active" : "pill-btn"}
+                :onclick "~/.config/eww/scripts/media.sh switch-player '${p.inst}'"
+                (label :text "${p.glyph} ${p.label}"))))))
 
       ;; Fold 2: Progress scrubber + timestamps
-      (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+      (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
         (box :class "fold-band" :orientation "v" :space-evenly false :spacing 4 :style "padding-top: 12px;"
-          (scale :class "mono-scale media-scale" :hexpand true :min 0 :max 101 :value {media.pct}
+          (scale :class "mono-scale media-scale" :hexpand true :min 0 :max 100 :value {media.pct}
             :css "highlight { background-color: ${media.accent}; }"
             :onchange "~/.config/eww/scripts/media.sh seek {}")
           (centerbox :orientation "h"
@@ -31,7 +38,7 @@
             (label :class "meta-text" :halign "end" :text {media.len_str}))))
 
       ;; Fold 3: Playback Controls
-      (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "160ms"
+      (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
         (box :class "fold-band" :orientation "h" :space-evenly false :spacing 14 :halign "center" :valign "center" :style "padding-top: 12px;"
           (button :class "media-btn" :tooltip "Previous"
             :onclick "~/.config/eww/scripts/media.sh prev" "󰒮")
@@ -50,7 +57,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "media"} :transition "slidedown" :duration "240ms"
+    (revealer :reveal {popup_revealed == "media"} :transition "slidedown" :duration {popup_revealed == "media" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (media_popup)))))

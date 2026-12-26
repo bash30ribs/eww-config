@@ -9,7 +9,7 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 10
     ;; Header: 3-Stage Tabs + Expanding Search + Safer Clear + Quick Actions
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (centerbox :orientation "h"
       (box :class "seg-track" :orientation "h" :space-evenly false :spacing 2 :halign "start"
         (button :class {clip_tab == "image" ? "seg-btn active" : "seg-btn"}
@@ -49,7 +49,7 @@
           :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
     ;; Fold 2: Content Shelf
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "180ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "135ms"
       (box :orientation "v" :space-evenly false :spacing 0
     ;; Stage 1: Screenshots (Horizontal thumbnail shelf)
     (box :visible {clip_tab == "image"} :orientation "v" :space-evenly false
@@ -57,7 +57,7 @@
         :text {clip_query != "" ? "No matching screenshots" : (clip_filter == "pinned" ? "No pinned screenshots" : "No screenshots yet")})
       (scroll :visible {clip_data.image_count > 0} :hscroll true :vscroll false :class "clip-scroll-h"
         (box :orientation "h" :space-evenly false :spacing 10
-          (for img in {clip_data.images}
+          (for img in {clip_tab == "image" ? clip_data.images : []}
             (box :class {img.pinned ? "clip-img-card pinned" : "clip-img-card"} :orientation "v" :space-evenly false :spacing 6
               (eventbox :class "clip-img-btn"
                 :cursor "grab"
@@ -86,7 +86,7 @@
         :text {clip_query != "" ? "No matching text" : (clip_filter == "pinned" ? "No pinned text" : "No text copied yet")})
       (scroll :visible {clip_data.text_count > 0} :vscroll true :hscroll false :class "clip-scroll-v"
         (box :orientation "v" :space-evenly false :spacing 4
-          (for tx in {clip_data.texts}
+          (for tx in {clip_tab == "text" ? clip_data.texts : []}
             (box :class {tx.pinned ? "clip-row pinned" : "clip-row"} :orientation "h" :space-evenly false :spacing 8
               (eventbox :class "clip-row-main" :hexpand true
                 :cursor "grab"
@@ -110,7 +110,7 @@
         :text {clip_query != "" ? "No matching files" : (clip_filter == "pinned" ? "No pinned files" : "No files copied yet")})
       (scroll :visible {clip_data.file_count > 0} :vscroll true :hscroll false :class "clip-scroll-v"
         (box :orientation "v" :space-evenly false :spacing 4
-          (for fl in {clip_data.files}
+          (for fl in {clip_tab == "file" ? clip_data.files : []}
             (box :class {fl.pinned ? "clip-row pinned" : "clip-row"} :orientation "h" :space-evenly false :spacing 8
               (eventbox :class "clip-row-main" :hexpand true
                 :cursor "grab"
@@ -144,5 +144,5 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
-    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration "260ms"
+    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration {popup_revealed == "clipboard" ? "200ms" : "180ms"}
       (clipboard_popup))))

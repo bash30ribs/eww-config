@@ -55,12 +55,20 @@ battery_icon() {
 
 get_state() {
   if [[ -z "$BAT" ]]; then
-    echo '{"pct":100,"status":"Full","status_label":"Full · On AC","charging":false,"plugged":true,"discharging":false,"level":"plugged","icon":"󰚥","health":100,"cycles":0,"cycles_label":"N/A","rate":"-","eta":"Full","source":"AC Power"}'
+    echo '{"pct":100,"status":"Full","status_label":"Full · On AC","charging":false,"plugged":true,"discharging":false,"level":"plugged","icon":"󰚥","health":100,"cycles":0,"cycles_label":"N/A","rate":"-","eta":"Full","source":"AC Power","has_limiter":false,"limiter":false}'
     return
   fi
 
   local pct status="Unknown" status_label ac_online=0 charging=false plugged=false discharging=false
   local full design now curr volt pwr cycles cycles_label ov val="" health=100 rate="-" eta="Idle" source_label="Battery" level="normal" mins icon
+  local limiter_path="/sys/devices/platform/acer-wmi/predator_sense/battery_limiter" has_limiter=false limiter=false
+
+  if [[ -e "$limiter_path" ]]; then
+    has_limiter=true
+    if [[ "$(read_num "$limiter_path")" == "1" ]]; then
+      limiter=true
+    fi
+  fi
 
   pct=$(read_num "$BAT/capacity")
   [[ "$pct" =~ ^[0-9]+$ ]] || pct=0
@@ -85,6 +93,8 @@ get_state() {
     level="plugged"
     if [[ "$status" == "Full" || "$pct" -ge 100 ]]; then
       status_label="Full · On AC"
+    elif [[ "$limiter" == "true" ]]; then
+      status_label="On AC · 80% Limit"
     else
       status_label="On AC · Charge hold"
     fi
@@ -208,6 +218,8 @@ get_state() {
     --arg rate "$rate" \
     --arg eta "$eta" \
     --arg source "$source_label" \
+    --argjson has_limiter "$has_limiter" \
+    --argjson limiter "$limiter" \
     '{
       pct: $pct,
       status: $status,
@@ -222,7 +234,9 @@ get_state() {
       cycles_label: $cycles_label,
       rate: $rate,
       eta: $eta,
-      source: $source
+      source: $source,
+      has_limiter: $has_limiter,
+      limiter: $limiter
     }'
 }
 
@@ -258,6 +272,20 @@ maybe_notify_discharge() {
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
+  toggle-limiter)
+    limiter_path="/sys/devices/platform/acer-wmi/predator_sense/battery_limiter"
+    if [[ -w "$limiter_path" ]]; then
+      cur=$(read_num "$limiter_path")
+      if [[ "$cur" == "1" ]]; then
+        printf '0' > "$limiter_path" 2>/dev/null || true
+        "$HOME/.config/eww/scripts/osd.sh" show "󰂄" "Charge Limit: 100%" -1 >/dev/null 2>&1 &
+      else
+        printf '1' > "$limiter_path" 2>/dev/null || true
+        "$HOME/.config/eww/scripts/osd.sh" show "󰂄" "Charge Limit: 80%" -1 >/dev/null 2>&1 &
+      fi
+    fi
+    timeout 1.5 eww --config "${EWW_CFG:-$HOME/.config/eww}" --no-daemonize update battery="$(get_state)" >/dev/null 2>&1 || true
+    ;;
   listen)
     last_out=$(get_state)
     # Seed state file without firing a spurious notification on startup/reload

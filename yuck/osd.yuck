@@ -1,9 +1,9 @@
 ;; ============================================================================
-;; Minimal Monochrome OSD Capsule (Volume, Brightness, Mute)
+;; Minimal Monochrome OSD Capsule (Volume, Brightness, Mic, Status)
 ;; ============================================================================
 
 (defwidget osd_pill []
-  (box :class "osd-card theme-${bar_theme}"
+  (box :class {osd_revealed ? "osd-card theme-${bar_theme} visible" : "osd-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "h" :space-evenly false :spacing 12
     (label :class "osd-icon" :show-truncated false :text osd_icon)
@@ -12,8 +12,9 @@
 
 (defwindow osd_win
   :monitor 0
-  :geometry (geometry :x "0px" :y "56px" :height "42px" :anchor "bottom center")
+  :geometry (geometry :x "0px" :y "52px" :anchor "bottom center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-osd"
-  (osd_pill))
+  (revealer :reveal osd_revealed :transition "slideup" :duration {osd_revealed ? "135ms" : "115ms"}
+    (osd_pill)))

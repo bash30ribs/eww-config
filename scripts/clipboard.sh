@@ -389,12 +389,8 @@ PY
   snap)
     "$SCRIPTS/popup.sh" close-all >/dev/null 2>&1 || true
     (
-      sleep 0.25
-      qdeck screenshot clipboard region >/dev/null 2>&1 || grim -g "$(slurp)" - | wl-copy
-      sleep 0.4
-      if [[ -f "$BACKEND" ]]; then
-        python3 "$BACKEND" sync >/dev/null 2>&1 || true
-      fi
+      sleep 0.22
+      "$SCRIPTS/snipping.sh" instant-region >/dev/null 2>&1 || true
       push_data
     ) </dev/null >/dev/null 2>&1 &
     ;;

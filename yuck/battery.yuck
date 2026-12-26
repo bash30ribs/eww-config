@@ -7,7 +7,7 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -17,12 +17,12 @@
           (label :class "big-pct" :halign "end" :valign "center" :text "${battery.pct}%"))))
 
     ;; Fold 2: Charge Progress Bar
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "150ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
         (progress :class "slim-progress bat-progress" :value {battery.pct})))
 
-    ;; Fold 3: Details Stack
-    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "165ms"
+    ;; Fold 3: Details Stack + Battery Care 80% Limit
+    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
         (centerbox :orientation "h"
           (label :class "meta-text" :halign "start" :text "Power source")
@@ -39,7 +39,14 @@
         (centerbox :orientation "h"
           (label :class "meta-text" :halign "start" :show-truncated false :text "Health")
           (box)
-          (label :class "val-text" :halign "end" :show-truncated false :text "${battery.health}% · ${battery.cycles_label}"))))))
+          (label :class "val-text" :halign "end" :show-truncated false :text "${battery.health}% · ${battery.cycles_label}"))
+        (centerbox :orientation "h" :visible {battery.has_limiter} :style "padding-top: 4px;"
+          (label :class "meta-text" :halign "start" :text "Battery Care")
+          (box)
+          (button :class {battery.limiter ? "pill-btn active" : "pill-btn"}
+            :tooltip "Cap maximum charge at 80% to preserve long-term battery health"
+            :onclick "~/.config/eww/scripts/battery.sh toggle-limiter"
+            (label :text {battery.limiter ? "80% Limit" : "100% Full"})))))))
 
 (defwindow popup_battery
   :monitor 0
@@ -50,7 +57,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "battery"} :transition "slidedown" :duration "240ms"
+    (revealer :reveal {popup_revealed == "battery"} :transition "slidedown" :duration {popup_revealed == "battery" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (battery_popup)))))

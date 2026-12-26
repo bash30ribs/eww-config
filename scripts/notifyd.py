@@ -347,7 +347,7 @@ class NotchNotifyServer:
         self.clock_hidden = True
         emit(empty_payload(self.history, clock_hidden=True))
         # Step 2: once notification pill has collapsed, smoothly reveal clock back centered
-        self.stage_timer_id = GLib.timeout_add(230, self._restore_clock)
+        self.stage_timer_id = GLib.timeout_add(165, self._restore_clock)
         if nid:
             self.emit_closed_signal(nid, reason)
         return False
@@ -462,7 +462,7 @@ class NotchNotifyServer:
                 self.pending_payload = payload
                 emit(empty_payload(self.history, clock_hidden=True))
                 # Step 2: once clock is gone, symmetrically expand notification from dead center
-                self.stage_timer_id = GLib.timeout_add(170, self._show_staged)
+                self.stage_timer_id = GLib.timeout_add(115, self._show_staged)
             else:
                 self.clock_hidden = True
                 self.pending_payload = None

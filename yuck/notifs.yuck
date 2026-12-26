@@ -7,7 +7,7 @@
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
@@ -24,7 +24,7 @@
               :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖")))))
 
     ;; Fold 2: Notification History List
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "170ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
         (box :class "divider")
         (box :orientation "v" :space-evenly false
@@ -54,7 +54,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "notifs"} :transition "slidedown" :duration "250ms"
+    (revealer :reveal {popup_revealed == "notifs"} :transition "slidedown" :duration {popup_revealed == "notifs" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (notifs_popup)))))

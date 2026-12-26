@@ -10,6 +10,8 @@ STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 CPU_STATE="$STATE_DIR/eww-cpu-prev.json"
 KA_PID_FILE="$STATE_DIR/eww-keepawake.pid"
 LISTEN_PID_FILE="$STATE_DIR/eww-sysinfo-listen.pid"
+NIGHTLIGHT_SHADER="$HOME/.config/hypr/shaders/nightlight.glsl"
+NIGHTLIGHT_FILE="$STATE_DIR/eww-nightlight"
 DND_FILE="$HOME/.local/state/eww/notifications.json"
 LEGACY_DND_FILE="$HOME/.local/state/quickshell/notifications.json"
 if [[ ! -e "$DND_FILE" && -r "$LEGACY_DND_FILE" ]]; then
@@ -125,7 +127,7 @@ is_keepawake() {
 }
 
 is_blur() {
-  if hyprctl getoption decoration:blur:enabled 2>/dev/null | grep -q "int: 1"; then
+  if hyprctl getoption decoration:blur:enabled 2>/dev/null | grep -qE "int: 1|bool: true"; then
     echo true
   else
     echo false
@@ -138,6 +140,36 @@ is_dnd() {
   else
     echo false
   fi
+}
+
+is_nightlight() {
+  local sh
+  sh=$(hyprctl getoption decoration:screen_shader 2>/dev/null | awk -F'str: ' 'NF>1{print $2; exit}' || echo "")
+  if [[ -n "$sh" && "$sh" != "[[EMPTY]]" && "$sh" != *"[EMPTY]"* ]]; then
+    echo true
+  else
+    echo false
+  fi
+}
+
+get_hw_extras() {
+  local gpu_t=0 fan_lbl="Passive"
+  for h in /sys/class/hwmon/hwmon*; do
+    [[ -r "$h/name" ]] || continue
+    if [[ "$(< "$h/name")" == "acer" ]]; then
+      if [[ -r "$h/temp2_input" ]]; then
+        gpu_t=$(( $(< "$h/temp2_input") / 1000 ))
+      fi
+      local f1=0 f2=0
+      [[ -r "$h/fan1_input" ]] && f1=$(< "$h/fan1_input")
+      [[ -r "$h/fan2_input" ]] && f2=$(< "$h/fan2_input")
+      if (( f1 > 0 || f2 > 0 )); then
+        fan_lbl="${f1} · ${f2} RPM"
+      fi
+      break
+    fi
+  done
+  printf '%s\t%s\n' "$gpu_t" "$fan_lbl"
 }
 
 notify_refresh() {
@@ -267,6 +299,25 @@ def read_temp():
             continue
     return fallback
 
+def read_hw_extras():
+    gpu_t, fan_lbl = 0, "Passive"
+    for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        try:
+            with open(os.path.join(hw, "name"), "r") as f:
+                if f.read().strip() != "acer":
+                    continue
+            t2p = os.path.join(hw, "temp2_input")
+            if os.path.isfile(t2p):
+                gpu_t = int(open(t2p).read().strip()) // 1000
+            f1 = int(open(os.path.join(hw, "fan1_input")).read().strip()) if os.path.isfile(os.path.join(hw, "fan1_input")) else 0
+            f2 = int(open(os.path.join(hw, "fan2_input")).read().strip()) if os.path.isfile(os.path.join(hw, "fan2_input")) else 0
+            if f1 > 0 or f2 > 0:
+                fan_lbl = f"{f1} · {f2} RPM"
+            break
+        except Exception:
+            continue
+    return gpu_t, fan_lbl
+
 def read_uptime():
     try:
         with open("/proc/uptime", "r") as f:
@@ -305,7 +356,7 @@ def is_dnd():
         return False
 
 # Refresh slower external states only when popup_cc is open, signaled, or every ~20s
-cached_profile, cached_blur = "balanced", True
+cached_profile, cached_blur, cached_nl = "balanced", True, False
 BLOCKS = "▁▂▃▄▅▆▇█"
 cpu_hist = []
 tick = 0
@@ -321,11 +372,17 @@ while True:
     spark = "".join(BLOCKS[min(7, max(0, int(v * 7 / 100)))] for v in cpu_hist)
     ram_pct, ram_gb = read_mem()
     temp = read_temp()
+    gpu_temp, fan_label = read_hw_extras() if (cc_open or forced or tick % 5 == 0) else (0, "Passive")
+    if not (cc_open or forced or tick % 5 == 0) and 'last_hw' in locals():
+        gpu_temp, fan_label = last_hw
+    last_hw = (gpu_temp, fan_label)
     if cc_open or forced or tick % 10 == 0:
         p = run_cmd(["powerprofilesctl", "get"]) or "balanced"
         cached_profile = p
         b = run_cmd(["hyprctl", "getoption", "decoration:blur:enabled"])
-        cached_blur = ("int: 1" in b)
+        cached_blur = ("int: 1" in b or "bool: true" in b)
+        nl_out = run_cmd(["hyprctl", "getoption", "decoration:screen_shader"])
+        cached_nl = ("str:" in nl_out and "[[EMPTY]]" not in nl_out and "[EMPTY]" not in nl_out and "str: \n" not in nl_out and not nl_out.splitlines()[0].endswith("str:"))
     plabel = "SAVER" if cached_profile == "power-saver" else ("TURBO" if cached_profile == "performance" else "BALANCED")
     print(json.dumps({
         "cpu": cpu,
@@ -333,6 +390,8 @@ while True:
         "ram_pct": ram_pct,
         "ram_gb": ram_gb,
         "temp": temp,
+        "gpu_temp": gpu_temp,
+        "fan_label": fan_label,
         "profile": cached_profile,
         "profile_label": plabel,
         "uptime": read_uptime(),
@@ -340,6 +399,7 @@ while True:
         "peak_cpu": pk_cpu,
         "keep_awake": is_ka(),
         "blur": cached_blur,
+        "night_light": cached_nl,
         "dnd": is_dnd(),
     }), flush=True)
     tick += 1
@@ -366,13 +426,17 @@ PY
     uptime_str=$(uptime -p 2>/dev/null | sed -E 's/^up //; s/ hours?/h/g; s/ minutes?/m/g; s/ days?/d/g; s/,//g' || echo "")
     ka=$(is_keepawake)
     blur=$(is_blur)
+    nl=$(is_nightlight)
     dnd=$(is_dnd)
+    IFS=$'\t' read -r gpu_t fan_lbl < <(get_hw_extras)
     jq -cn \
       --argjson cpu "$cpu" \
       --arg spark "" \
       --argjson ram_pct "$ram_pct" \
       --arg ram_gb "$ram_gb" \
       --argjson temp "$temp" \
+      --argjson gpu_temp "$gpu_t" \
+      --arg fan_label "$fan_lbl" \
       --arg profile "$profile" \
       --arg profile_label "$profile_label" \
       --arg uptime "$uptime_str" \
@@ -380,6 +444,7 @@ PY
       --arg peak_cpu "${peak_cpu:-0.0%}" \
       --argjson keep_awake "$ka" \
       --argjson blur "$blur" \
+      --argjson night_light "$nl" \
       --argjson dnd "$dnd" \
       '{
         cpu: $cpu,
@@ -387,6 +452,8 @@ PY
         ram_pct: $ram_pct,
         ram_gb: $ram_gb,
         temp: $temp,
+        gpu_temp: $gpu_temp,
+        fan_label: $fan_label,
         profile: $profile,
         profile_label: $profile_label,
         uptime: $uptime,
@@ -394,6 +461,7 @@ PY
         peak_cpu: $peak_cpu,
         keep_awake: $keep_awake,
         blur: $blur,
+        night_light: $night_light,
         dnd: $dnd
       }'
     ;;
@@ -456,6 +524,18 @@ PY
     else
       hyprctl eval 'hl.config({ decoration = { blur = { enabled = true } } })' >/dev/null 2>&1 || hyprctl keyword decoration:blur:enabled 1 >/dev/null 2>&1 || true
       "$HOME/.config/eww/scripts/osd.sh" show "󰂵" "Blur On" -1 >/dev/null 2>&1 &
+    fi
+    notify_refresh
+    ;;
+  toggle-nightlight)
+    if [[ "$(is_nightlight)" == "true" ]]; then
+      hyprctl eval 'hl.config({ decoration = { screen_shader = "" } })' >/dev/null 2>&1 || true
+      rm -f "$NIGHTLIGHT_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰖨" "Night Light Off" -1 >/dev/null 2>&1 &
+    elif [[ -r "$NIGHTLIGHT_SHADER" ]]; then
+      hyprctl eval "hl.config({ decoration = { screen_shader = \"$NIGHTLIGHT_SHADER\" } })" >/dev/null 2>&1 || true
+      echo 1 > "$NIGHTLIGHT_FILE"
+      "$HOME/.config/eww/scripts/osd.sh" show "󰌵" "Night Light On" -1 >/dev/null 2>&1 &
     fi
     notify_refresh
     ;;

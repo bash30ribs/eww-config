@@ -42,7 +42,7 @@
     ;; Right Column: Month Navigation & Refined Rounded-Tile Grid
     (box :class "cal-grid-wrap" :orientation "v" :space-evenly false :spacing 0 :hexpand true
       ;; Fold 1: Month Nav & Day-of-week header
-      (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+      (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
         (box :class "fold-band" :orientation "v" :space-evenly false :spacing 0
           (box :class "cal-month-row" :orientation "h" :space-evenly false :valign "center"
             (label :class "cal-month" :halign "start" :hexpand true :show-truncated false :text {cal_data.month_label})
@@ -64,7 +64,7 @@
           (box :class "cal-gap-4")))
 
       ;; Fold 2: Calendar Weeks Grid
-      (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "170ms"
+      (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "135ms"
         (box :class "fold-band" :orientation "v" :space-evenly false :spacing 4
           (for week in {cal_data.weeks}
             (box :orientation "h" :space-evenly true
@@ -85,7 +85,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "calendar"} :transition "slidedown" :duration "260ms"
+    (revealer :reveal {popup_revealed == "calendar"} :transition "slidedown" :duration {popup_revealed == "calendar" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (calendar_popup)))))

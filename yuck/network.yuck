@@ -6,8 +6,8 @@
   (box :class "popup-card theme-${bar_theme}"
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
-    ;; Fold 1: Header + Scan + Toggle
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "140ms"
+    ;; Fold 1: Header + QR Share + Scan + Toggle
+    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -16,6 +16,9 @@
               :text {wifi_connecting != "" ? "Connecting to ${wifi_connecting}…" : network.sub}))
           (box)
           (box :orientation "h" :halign "end" :spacing 6 :space-evenly false :valign "center"
+            (button :class {wifi_qr_open ? "icon-toggle active" : "nav-btn"} :visible {network.connected}
+              :tooltip "Share Wi-Fi QR Code"
+              :onclick "~/.config/eww/scripts/network.sh toggle-qr &" "󰐲")
             (button :class {net_scanning ? "scan-progress-pill" : "nav-btn"} :visible {network.enabled}
               :active {!net_scanning}
               :tooltip "Rescan Wi-Fi networks"
@@ -29,9 +32,13 @@
               :onclick "~/.config/eww/scripts/network.sh toggle &"
               (label :text {network.enabled ? "On" : "Off"}))))))
 
-    ;; Fold 2: Password Prompt / Error Banner + DNS Switcher
-    (revealer :reveal {popup_fold >= 2 && (wifi_selected != "" || wifi_error != "" || network.enabled)} :transition "slidedown" :duration "150ms"
+    ;; Fold 2: QR Card / Password Prompt / Error Banner + DNS Switcher
+    (revealer :reveal {popup_fold >= 2 && (wifi_qr_open || wifi_selected != "" || wifi_error != "" || network.enabled)} :transition "slidedown" :duration "125ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
+        (box :class "wifi-qr-card" :visible {wifi_qr_open && wifi_qr_path != ""} :orientation "v" :space-evenly false :spacing 6 :halign "center"
+          (for qrp in {wifi_qr_path != "" ? [wifi_qr_path] : []}
+            (image :image-width 132 :image-height 132 :path qrp))
+          (label :class "meta-text" :text "Scan to join ${network.ssid}"))
         ;; Password Card (only for unsaved secured networks or credential update on failure)
         (box :class "net-pw-card" :orientation "v" :space-evenly false :spacing 6 :visible {wifi_selected != ""}
           (centerbox :orientation "h"
@@ -67,7 +74,7 @@
             :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))))
 
     ;; Fold 3: Divider + Known / Available / Previously Connected Lists
-    (revealer :reveal {popup_fold >= 3 && (network.enabled || network.offline_count > 0)} :transition "slidedown" :duration "170ms"
+    (revealer :reveal {popup_fold >= 3 && (network.enabled || network.offline_count > 0)} :transition "slidedown" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8 :style "padding-top: 10px;"
         (box :class "divider")
 
@@ -152,7 +159,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration "260ms"
+    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration {popup_revealed == "network" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
         (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (network_popup)))))

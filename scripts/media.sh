@@ -13,6 +13,7 @@ ART_ACCENT_FILE="$STATE_DIR/eww-media-art.accent"
 MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
 LAST_PCT_FILE="$STATE_DIR/eww-media-last-pct"
 ACTIVE_PLAYER_FILE="$STATE_DIR/eww-media-player"
+PINNED_PLAYER_FILE="$STATE_DIR/eww-media-pinned"
 SEEK_LATEST_FILE="$STATE_DIR/eww-media-seek-latest"
 SEEK_ACTIVE_FILE="$STATE_DIR/eww-media-seeking"
 SEEK_LOCK_FILE="$STATE_DIR/eww-media-seek.lock"
@@ -20,10 +21,10 @@ PAUSE_GRACE_SEC=6
 
 run_py() {
   local mode="$1"
-  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" "$ACTIVE_PLAYER_FILE" <<'PY'
+  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" "$ACTIVE_PLAYER_FILE" "$PINNED_PLAYER_FILE" <<'PY'
 import colorsys, html, json, os, select, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
 
-mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file, active_player_file = sys.argv[1:10]
+mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file, active_player_file, pinned_player_file = sys.argv[1:11]
 grace_sec = float(grace_s)
 
 EMPTY = {
@@ -46,6 +47,8 @@ EMPTY = {
     "pct": 0,
     "pos_str": "0:00",
     "len_str": "0:00",
+    "players": [],
+    "multi_player": False,
 }
 
 APP_GLYPHS = (
@@ -189,9 +192,9 @@ def fetch_art_and_accent(art_url):
 grace_until = 0.0
 was_playing = False
 # Alternating collapsed-notch cadence while playing:
-# show Song for 10s (with progressive accent sweep), then Time peek for 0.7s max.
+# show Song for 10s (with progressive accent sweep), then Time peek for 0.3s max.
 NOTCH_SONG_SEC = 10.0
-NOTCH_TIME_SEC = 0.70
+NOTCH_TIME_SEC = 0.30
 notch_show_song_state = False
 notch_next_flip_at = 0.0
 last_track_key = ""
@@ -259,9 +262,30 @@ def query_state():
             was_playing = False
             grace_until = 0.0
             return EMPTY
-        chosen = next((c for c in candidates if c[2] == "Playing"), candidates[0])
+        pinned_inst = ""
+        try:
+            pinned_inst = open(pinned_player_file, encoding="utf-8").read().strip()
+        except Exception:
+            pass
+        chosen = next((c for c in candidates if pinned_inst and c[0] == pinned_inst), None)
+        if chosen is None:
+            chosen = next((c for c in candidates if c[2] == "Playing"), candidates[0])
         player_inst, player, status, title, artist, album, art_url, length_us, pos_us = chosen
         save_active_player(player_inst)
+
+        players_list = []
+        seen_labels = {}
+        for inst, pname, pst, ptitle, *_ in candidates:
+            base = pname.replace("_", " ").title()
+            seen_labels[base] = seen_labels.get(base, 0) + 1
+            lbl = base if seen_labels[base] == 1 else f"{base} {seen_labels[base]}"
+            players_list.append({
+                "inst": inst,
+                "label": lbl,
+                "glyph": app_glyph_for(pname),
+                "playing": (pst == "Playing"),
+                "active": (inst == player_inst),
+            })
 
         # Match NowBarPill.qml clean title/artist fallback rules
         clean_title = title.strip()
@@ -346,6 +370,8 @@ def query_state():
             "pct": pct,
             "pos_str": fmt_sec(pos),
             "len_str": fmt_sec(dur),
+            "players": players_list,
+            "multi_player": (len(players_list) > 1),
         }
     except Exception:
         return EMPTY
@@ -481,6 +507,15 @@ case "$cmd" in
     mapfile -t pargs < <(active_player_args)
     playerctl "${pargs[@]}" previous >/dev/null 2>&1 || true
     sleep 0.15
+    eww_cmd update media="$(bash "$0" get)"
+    ;;
+  switch-player)
+    inst="${2:-}"
+    if [[ -n "$inst" ]]; then
+      printf '%s\n' "$inst" > "$PINNED_PLAYER_FILE"
+    else
+      rm -f "$PINNED_PLAYER_FILE"
+    fi
     eww_cmd update media="$(bash "$0" get)"
     ;;
   seek)

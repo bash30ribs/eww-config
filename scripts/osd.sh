@@ -15,10 +15,8 @@ eww_query() {
   timeout 0.6 eww --config "$EWW_CFG" --no-daemonize "$@" 2>/dev/null || true
 }
 
-# Non-blocking latest-value-wins OSD updater:
+# Non-blocking latest-value-wins OSD updater with smooth slideup enter & retract exit:
 # Hardware volume/brightness changes apply IMMEDIATELY with zero lock wait.
-# Rapid swipe/scroll ticks overwrite $OSD_LATEST and exit in <1ms; a single
-# coalesced worker drains straight to the newest real value (zero queue lag).
 publish_osd() {
   local icon="$1" label="$2" pct="${3:--1}"
   local tmp="${OSD_LATEST}.$$"
@@ -28,7 +26,6 @@ publish_osd() {
   local tok="$$:$(date +%s%N)"
   echo "$tok" > "$OSD_TOKEN"
 
-  # Try to become the single active UI updater (non-blocking)
   exec 7>"$OSD_LOCK"
   if ! flock -n 7; then
     exit 0
@@ -47,28 +44,35 @@ publish_osd() {
     [[ -z "$cur_line" || "$cur_line" == "$last_line" ]] && break
     last_line="$cur_line"
     IFS=$'\t' read -r cur_icon cur_label cur_pct <<< "$cur_line"
-    eww_cmd update osd_icon="$cur_icon" osd_label="$cur_label" osd_pct="$cur_pct"
     if (( need_open == 1 )); then
+      eww_cmd update osd_revealed=false osd_icon="$cur_icon" osd_label="$cur_label" osd_pct="$cur_pct"
       eww_cmd open osd_win
+      sleep 0.008
+      eww_cmd update osd_revealed=true
       need_open=0
+    else
+      eww_cmd update osd_icon="$cur_icon" osd_label="$cur_label" osd_pct="$cur_pct" osd_revealed=true
     fi
   done
 
-  # Close cleanly after 1.3s of inactivity in a fully detached session so osd_win can never freeze
   local close_tok="$tok"
   if [[ -r "$OSD_TOKEN" ]]; then
     IFS= read -r close_tok < "$OSD_TOKEN" || close_tok="$tok"
   fi
   exec 7>&-
   setsid -f bash -c '
-    sleep 1.3
+    sleep 1.25
     token_file="$1"; latest_file="$2"; lock_file="$3"; expected="$4"; cfg="$5"
     if [[ -r "$token_file" && "$(< "$token_file")" == "$expected" ]]; then
       exec 7>"$lock_file"
       if flock -n 7; then
         if [[ -r "$token_file" && "$(< "$token_file")" == "$expected" ]]; then
-          rm -f "$token_file" "$latest_file"
-          timeout 0.8 eww --config "$cfg" --no-daemonize close osd_win >/dev/null 2>&1 || true
+          timeout 0.8 eww --config "$cfg" --no-daemonize update osd_revealed=false >/dev/null 2>&1 || true
+          sleep 0.125
+          if [[ -r "$token_file" && "$(< "$token_file")" == "$expected" ]]; then
+            rm -f "$token_file" "$latest_file"
+            timeout 0.8 eww --config "$cfg" --no-daemonize close osd_win >/dev/null 2>&1 || true
+          fi
         fi
       fi
     fi
@@ -104,12 +108,32 @@ case "$domain" in
       publish_osd "$icon" "${vol}%" "$vol"
     fi
     ;;
+  mic-mute|mic)
+    act="${2:-mute}"
+    if [[ "$domain" == "mic-mute" || "$act" == "mute" ]]; then
+      wpctl --no-osd set-mute @DEFAULT_AUDIO_SOURCE@ toggle >/dev/null 2>&1 || true
+    elif [[ "$act" == "raise" ]]; then
+      wpctl --no-osd set-volume -l 1.0 @DEFAULT_AUDIO_SOURCE@ "${3:-5}%+" >/dev/null 2>&1 || true
+    elif [[ "$act" == "lower" ]]; then
+      wpctl --no-osd set-volume @DEFAULT_AUDIO_SOURCE@ "${3:-5}%-" >/dev/null 2>&1 || true
+    fi
+    raw=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || echo "Volume: 0.00")
+    mvol=$(awk '{ printf "%d", ($2 * 100 + 0.5) }' <<< "$raw")
+    mmuted=false
+    [[ "$raw" == *"[MUTED]"* ]] && mmuted=true
+    if [[ "$mmuted" == "true" ]]; then
+      publish_osd "󰍭" "Mic Muted" 0
+    else
+      publish_osd "󰍬" "Mic ${mvol}%" "$mvol"
+    fi
+    ;;
   brightness)
     act="${2:-raise}"
     step="${3:-5}"
     case "$act" in
       raise) brightnessctl -c backlight set "${step}%+" >/dev/null 2>&1 || true ;;
       lower) brightnessctl -c backlight set "${step}%-" >/dev/null 2>&1 || true ;;
+      cycle) "$HOME/.config/eww/scripts/brightness.sh" cycle >/dev/null 2>&1 || true ;;
     esac
     pct=100
     for dev in /sys/class/backlight/*; do
@@ -123,12 +147,16 @@ case "$domain" in
     publish_osd "󰃠" "${pct}%" "$pct"
     ;;
   show)
+    icon="${2:-󰋼}"
     label="${3:-}"
-    if [[ -n "$label" ]] && command -v notify-send >/dev/null 2>&1; then
-      # Route all text notifications straight into the top notch bar (notifyd.py)
+    pct="${4:--1}"
+    if [[ "$pct" =~ ^-?[0-9]+$ ]] && (( pct >= 0 )); then
+      publish_osd "$icon" "$label" "$pct"
+    elif [[ -n "$label" ]] && command -v notify-send >/dev/null 2>&1; then
+      # Non-meter status badges route straight into the top notch bar (notifyd.py)
       notify-send -a "System" -r 991 "$label" >/dev/null 2>&1 || true
     else
-      publish_osd "${2:-󰋼}" "$label" "${4:--1}"
+      publish_osd "$icon" "$label" "$pct"
     fi
     ;;
 esac

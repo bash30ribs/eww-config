@@ -6,6 +6,16 @@ $accent-low: #f5b942;
 $accent-crit: #f26d6d;
 $accent-chg: #8ee5a1;
 
+// Calibrated 165Hz motion tokens (zero bounce on dismissal, snappy spring on bloom)
+$motion-enter: 165ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-fall: 110ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-bloom: 145ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-rise: 130ms cubic-bezier(0.4, 0, 0.2, 1);
+$motion-exit: 130ms cubic-bezier(0.4, 0, 0.2, 1);
+$motion-content-enter: 85ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-content-exit: 55ms cubic-bezier(0.4, 0, 0.2, 1);
+$motion-interaction: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+
 * {
   all: unset;
   font-family: "Inter", "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", sans-serif;

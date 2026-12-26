@@ -25,6 +25,41 @@ if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
   fi
   pkill -x eww 2>/dev/null || true
+  # Reap any orphaned Eww deflisten/daemon children left behind by a prior SIGKILL
+  python3 - <<'PY' 2>/dev/null || true
+import os, signal
+me = os.getpid()
+ppid_map = {}
+procs = {}
+for p in os.listdir("/proc"):
+    if not p.isdigit(): continue
+    pid = int(p)
+    try:
+        args = open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", "ignore").split("\x00")
+        args = [a for a in args if a]
+        st = open(f"/proc/{pid}/status").read()
+        pp = int(next(l.split()[1] for l in st.splitlines() if l.startswith("PPid:")))
+        procs[pid] = args
+        ppid_map.setdefault(pp, []).append(pid)
+    except Exception:
+        pass
+targets = set()
+def is_eww_listener(args):
+    joined = " ".join(args)
+    if "/eww/scripts/" in joined and ("listen" in args or "notifyd.py" in joined or "workspaces.sh" in joined):
+        return True
+    if "eww-sysinfo-listen.pid" in joined or "eww-media-pinned" in joined:
+        return True
+    return False
+for pid, args in procs.items():
+    if pid != me and is_eww_listener(args):
+        targets.add(pid)
+        for ch in ppid_map.get(pid, []):
+            targets.add(ch)
+for pid in targets:
+    try: os.kill(pid, signal.SIGTERM)
+    except Exception: pass
+PY
   sleep 0.2
   ( exec 9>&-; setsid -f eww --config "$CFG" daemon >/tmp/eww-daemon.log 2>&1 </dev/null )
   ready=0
@@ -55,6 +90,21 @@ if [[ -r "$CFG/theme-preset" ]]; then
   case "$tp" in
     obsidian|slate|frost|wall) "$CFG/scripts/theme.sh" set "$tp" >/dev/null 2>&1 || true ;;
   esac
+fi
+
+chmod +x "$CFG/scripts/"*.py "$CFG/scripts/"*.sh 2>/dev/null || true
+
+# Clean stale disconnected USB default source from WirePlumber once if still active
+if wpctl status 2>/dev/null | grep -q "Audio/Source.*usb-Generic_AB13X"; then
+  wpctl set-default "$(wpctl status 2>/dev/null | awk '/Sources:/{f=1;next} f&&/\*/{match($0,/([0-9]+)\./,a); print a[1]; exit}')" >/dev/null 2>&1 || true
+fi
+
+if ! pgrep -x hypridle >/dev/null 2>&1 && command -v hypridle >/dev/null 2>&1; then
+  ( exec 9>&-; setsid -f hypridle >/tmp/hypridle.log 2>&1 </dev/null )
+fi
+
+if [[ -r "${XDG_RUNTIME_DIR:-/tmp}/eww-nightlight" && -r "$HOME/.config/hypr/shaders/nightlight.glsl" ]]; then
+  hyprctl eval "hl.config({ decoration = { screen_shader = \"$HOME/.config/hypr/shaders/nightlight.glsl\" } })" >/dev/null 2>&1 || true
 fi
 
 ( exec 9>&-; "$CFG/scripts/clipboard.sh" sync >/dev/null 2>&1 & )

@@ -715,4 +715,52 @@ PY
     fi
     refresh_cache_and_push no
     ;;
+  toggle-qr)
+    cur_qr=$(timeout 1 eww --config "$EWW_CFG" --no-daemonize get wifi_qr_open 2>/dev/null || echo "false")
+    if [[ "$cur_qr" == "true" ]]; then
+      eww_cmd update wifi_qr_open=false wifi_qr_path=""
+      exit 0
+    fi
+    if ! command -v qrencode >/dev/null 2>&1; then
+      eww_cmd update wifi_error="qrencode not installed"
+      exit 0
+    fi
+    qr_file="$CACHE_DIR/eww-wifi-qr.png"
+    qr_info=$(python3 - <<'PY'
+import json, os, subprocess
+st_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "eww-wifi-state.json")
+try:
+    st = json.load(open(st_path))
+except Exception:
+    st = {}
+ssid = st.get("ssid") or ""
+uuid = st.get("uuid") or ""
+sec = st.get("security") or ""
+if not ssid:
+    print("")
+    raise SystemExit(0)
+psk = ""
+if uuid:
+    try:
+        psk = subprocess.check_output(
+            ["nmcli", "-s", "-e", "no", "-g", "802-11-wireless-security.psk", "connection", "show", "uuid", uuid],
+            text=True, timeout=2.0
+        ).strip()
+    except Exception:
+        psk = ""
+def esc(s):
+    for ch in ("\\", ";", ",", ":", '"'):
+        s = s.replace(ch, "\\" + ch)
+    return s
+t = "nopass" if not psk else ("WEP" if "WEP" in sec else "WPA")
+print(f"WIFI:T:{t};S:{esc(ssid)};P:{esc(psk)};;")
+PY
+    )
+    if [[ -n "$qr_info" ]]; then
+      qrencode -t PNG -l M -s 5 -m 2 -o "$qr_file" "$qr_info" >/dev/null 2>&1 || true
+      if [[ -s "$qr_file" ]]; then
+        eww_cmd update wifi_qr_path="$qr_file" wifi_qr_open=true
+      fi
+    fi
+    ;;
 esac
