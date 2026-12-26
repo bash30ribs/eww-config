@@ -907,48 +907,53 @@
   }
 }
 
-// 4-Mode Spotlight App Drawer / Launcher (notch drops down to y=110px and opens)
+// 4-Mode Spotlight App Drawer / Launcher (notch pill drops via GtkRevealer -> blooms into 560px drawer)
 .launcher-wrap {
   background-color: transparent;
 }
 
-.launcher-card {
+.launcher-drop-spacer {
+  min-height: 110px;
+  background-color: transparent;
+}
+
+.popup-card.launcher-card {
   background-color: $bg-notch;
-  padding: 4px 10px;
+  padding: 2px 10px;
   margin-top: 0px;
-  margin-left: 180px;
-  margin-right: 180px;
+  margin-left: 215px;
+  margin-right: 215px;
+  margin-bottom: 32px;
   border-radius: 16px;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  transition: margin-top 190ms cubic-bezier(0.16, 1, 0.3, 1),
-              margin-left 210ms cubic-bezier(0.16, 1, 0.3, 1),
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  transition: margin-left 210ms cubic-bezier(0.16, 1, 0.3, 1),
               margin-right 210ms cubic-bezier(0.16, 1, 0.3, 1),
               padding 190ms cubic-bezier(0.16, 1, 0.3, 1),
               border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1),
               border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+              background-color 190ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
 
   &.drop {
-    margin-top: 110px;
-    margin-left: 180px;
-    margin-right: 180px;
-    padding: 4px 10px;
-    border-radius: 16px;
-    background-color: $bg-notch;
-    border-color: rgba(255, 255, 255, 0.14);
+    margin-left: 215px;
+    margin-right: 215px;
+    padding: 3px 10px;
+    border-radius: 18px;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
   }
 
   &.open {
-    margin-top: 110px;
-    margin-left: 0px;
-    margin-right: 0px;
+    margin-left: 30px;
+    margin-right: 30px;
     padding: 14px;
     border-radius: 14px;
     background-color: $bg-popup;
     border-color: $hairline;
     border-top-color: rgba(255, 255, 255, 0.28);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45),
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48),
                 inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 }
@@ -978,11 +983,18 @@
 
 .launcher-input {
   background-color: transparent;
-  color: $fg-primary;
+  color: transparent;
+  caret-color: transparent;
   font-size: 14px;
   font-weight: 500;
   min-width: 0px;
   padding: 4px 2px;
+  transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  &.open {
+    color: $fg-primary;
+    caret-color: $fg-primary;
+  }
 }
 
 .launcher-scroll {

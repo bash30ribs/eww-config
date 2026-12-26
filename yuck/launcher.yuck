@@ -7,17 +7,22 @@
 
 (defwidget launcher_popup []
   (box :class "launcher-wrap" :orientation "v" :space-evenly false
+    ;; Hardware-synced 165Hz drop spacer: glides the notch pill cleanly from top bar to y=110px
+    (revealer :reveal {launcher_stage >= 1} :transition "slidedown" :duration "200ms"
+      (box :class "launcher-drop-spacer"))
+
+    ;; Notch pill drops down and expands right at y=110px into the original 560px app drawer
     (box :class {launcher_stage >= 2 ? "popup-card launcher-card theme-${bar_theme} open" : (launcher_stage == 1 ? "popup-card launcher-card theme-${bar_theme} drop" : "popup-card launcher-card theme-${bar_theme}")}
-         :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+         :style {bar_theme == "wall" ? (launcher_stage >= 2 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
          :orientation "v" :space-evenly false :spacing 0
-      ;; Clean Auto-Focused Input (always mounted & visible from frame 0 so typing searches immediately)
+      ;; Clean Auto-Focused Input (always mounted & focused from frame 0; text/caret fade in at stage 2)
       (box :class {launcher_stage >= 2 ? "launcher-search-row open" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
-        (input :class "launcher-input" :hexpand true :value launcher_query
+        (input :class {launcher_stage >= 2 ? "launcher-input open" : "launcher-input"} :hexpand true :value launcher_query
           :onchange "~/.config/eww/scripts/launcher.py search '{}'"
           :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
-      ;; Mode Tabs + Results List unfold once the notch pill lands at y=110px
-      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration "190ms"
+      ;; Mode Tabs + Results List unfold smoothly once the pill lands at y=110px
+      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration "180ms"
         (box :class "launcher-body" :orientation "v" :space-evenly false :spacing 10
           ;; Mode Tabs (Tab / Shift+Tab cycles modes)
           (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
@@ -53,7 +58,7 @@
 
 (defwindow popup_launcher
   :monitor 0
-  :geometry (geometry :x "0px" :y "0px" :width "560px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "0px" :width "620px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-launcher"

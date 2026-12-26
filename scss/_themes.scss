@@ -4,6 +4,21 @@
   background-color: #000000;
 }
 
+.popup-card.launcher-card.theme-obsidian:not(.open) {
+  background-color: #000000;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.popup-card.launcher-card.theme-slate:not(.open) {
+  background-color: #0c1118;
+  border-color: rgba(186, 208, 240, 0.08);
+}
+
+.popup-card.launcher-card.theme-frost:not(.open) {
+  background-color: #17191f;
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
 .popup-card.theme-obsidian,
 .pm-card.theme-obsidian {
   background-color: rgba(12, 13, 17, 0.99);

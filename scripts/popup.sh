@@ -125,15 +125,19 @@ retract_launcher_async() {
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
   leave_launcher_submap
-  # Fold app drawer back into the notch pill at y=110px
+  # Phase 1: fold app drawer back into the sleek notch pill at y=110px (top notch stays hidden!)
   eww_cmd update launcher_stage=1 active_popup=""
   (
     exec 8>&-
-    sleep 0.15
+    sleep 0.21
     [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-    # Slide the pill back up to the top bar & restore original notch/time
-    eww_cmd update launcher_stage=0 launcher_active=false
-    sleep 0.19
+    # Phase 2: collapse the GtkRevealer spacer so the pill glides straight back up to the top bar
+    eww_cmd update launcher_stage=0
+    sleep 0.20
+    [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
+    # Phase 3: pill has arrived back home — restore top notch & time cleanly, then close overlay
+    eww_cmd update launcher_active=false
+    sleep 0.05
     if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
       force_lock
       if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
@@ -300,8 +304,10 @@ open_target_fast() {
     clear_open_flags
     if (( ready == 0 )); then
       "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
-      eww_cmd update launcher_stage=0 launcher_active=false
+      eww_cmd update launcher_stage=0
     fi
+    # Hand off cleanly from top bar notch to the dropping pill on the exact same frame
+    eww_cmd update launcher_active=true launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
     if grep -q "^popup_backdrop:" <<< "$active"; then
       eww_cmd open "$target"
     else
@@ -310,12 +316,12 @@ open_target_fast() {
     enter_launcher_submap
     (
       exec 8>&-
-      # Stage 1: top notch leaves & drops down as a compact black pill to y=110px.
-      sleep 0.016
+      # Let GTK3 paint frame 0 at top bar edge (spacer = 0px), then glide down via GtkRevealer
+      sleep 0.025
       [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-      eww_cmd update active_popup="launcher" popup_revealed="" popup_fold=0 launcher_active=true launcher_stage=1
-      # Stage 2: pill expands right there into the original 560px app drawer.
-      sleep 0.19
+      eww_cmd update launcher_stage=1
+      # Once pill lands at y=110px, bloom horizontally & unfold into the original 560px drawer
+      sleep 0.21
       [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
       eww_cmd update launcher_stage=2
     ) </dev/null >/dev/null 2>&1 &
