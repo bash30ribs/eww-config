@@ -48,12 +48,15 @@
             :onclick "~/.config/eww/scripts/snipping.sh toggle-annot"
             {snip_annot ? "󰏫  Annotate On" : "󰏫  Annotate Off"}))))
 
-    ;; Fold 4: Primary Capture Button
+    ;; Fold 4: Primary Capture & Screen Recording Buttons
     (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "170ms"
-      (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 12px;"
+      (box :class "fold-band" :orientation "h" :space-evenly true :spacing 8 :style "padding-top: 12px;"
         (button :class "pill-btn active snip-go-btn"
           :onclick "~/.config/eww/scripts/snipping.sh capture ${snip_mode}"
-          "󰄀  Capture ${snip_mode == 'rect' ? 'Region' : (snip_mode == 'window' ? 'Window' : 'Screen')}")))))
+          "󰄀  ${snip_mode == 'rect' ? 'Region' : (snip_mode == 'window' ? 'Window' : 'Screen')}")
+        (button :class {snip_recording ? "cc-toggle snip-rec-btn recording" : "cc-toggle snip-rec-btn"}
+          :onclick "~/.config/eww/scripts/snipping.sh record ${snip_mode}"
+          {snip_recording ? "󰓛  Stop" : "󰑊  Record"})))))
 
 (defwindow popup_snip
   :monitor 0

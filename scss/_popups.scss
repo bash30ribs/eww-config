@@ -1061,6 +1061,28 @@
   font-weight: 700;
 }
 
+.snip-rec-btn {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: $fg-primary;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+
+  &:hover {
+    background-color: rgba(242, 109, 109, 0.18);
+    border-color: rgba(242, 109, 109, 0.45);
+    color: #ffffff;
+  }
+
+  &.recording {
+    background-color: rgba(242, 109, 109, 0.24);
+    border-color: $accent-crit;
+    color: $accent-crit;
+    animation: crit-pulse 1.4s ease-in-out infinite;
+  }
+}
+
 // Notification History Center
 .notifs-card {
   padding: 14px;
