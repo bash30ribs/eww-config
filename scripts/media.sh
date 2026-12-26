@@ -11,14 +11,18 @@ ART_FILE="$STATE_DIR/eww-media-art"
 ART_URL_FILE="$STATE_DIR/eww-media-art.url"
 ART_ACCENT_FILE="$STATE_DIR/eww-media-art.accent"
 MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
+LAST_PCT_FILE="$STATE_DIR/eww-media-last-pct"
+SEEK_LATEST_FILE="$STATE_DIR/eww-media-seek-latest"
+SEEK_ACTIVE_FILE="$STATE_DIR/eww-media-seeking"
+SEEK_LOCK_FILE="$STATE_DIR/eww-media-seek.lock"
 PAUSE_GRACE_SEC=6
 
 run_py() {
   local mode="$1"
-  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" <<'PY'
+  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" <<'PY'
 import colorsys, html, json, os, select, signal, subprocess, sys, time, urllib.parse, urllib.request
 
-mode, art_file, art_url_file, accent_file, open_flag, grace_s = sys.argv[1:7]
+mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file = sys.argv[1:9]
 grace_sec = float(grace_s)
 
 EMPTY = {
@@ -214,6 +218,13 @@ def query_state():
         dur = to_sec(length_us)
         pos = to_sec(pos_us)
         pct = max(0, min(100, round(pos * 100 / dur))) if dur > 0 else 0
+        try:
+            tmp_pct = last_pct_file + ".tmp"
+            with open(tmp_pct, "w", encoding="utf-8") as f:
+                f.write(str(pct))
+            os.replace(tmp_pct, last_pct_file)
+        except Exception:
+            pass
         art_path, accent = fetch_art_and_accent(art_url)
 
         safe_title = display_title.replace("\\", "\\\\")
@@ -278,6 +289,12 @@ def _stop(*_):
 signal.signal(signal.SIGTERM, _stop)
 signal.signal(signal.SIGINT, _stop)
 
+def seek_in_progress():
+    try:
+        return (time.time() - os.path.getmtime(seek_active_file)) < 0.8
+    except Exception:
+        return False
+
 def emit():
     st = query_state()
     print(json.dumps(st), flush=True)
@@ -309,9 +326,11 @@ try:
             line = proc.stdout.readline()
             if not line:
                 break
-            last = emit()
+            if not seek_in_progress():
+                last = emit()
         else:
-            last = emit()
+            if not seek_in_progress():
+                last = emit()
 finally:
     if proc and proc.poll() is None:
         try:
@@ -344,12 +363,57 @@ case "$cmd" in
     eww_cmd update media="$(bash "$0" get)"
     ;;
   seek)
-    pct="${2:-0}"
-    len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
-    if [[ "$len_us" =~ ^[0-9]+$ && "$len_us" -gt 0 ]]; then
-      target=$(awk -v p="$pct" -v l="$len_us" 'BEGIN { if (p<0) p=0; if (p>100) p=100; printf "%.1f", (l / 1e6) * (p / 100.0) }')
-      playerctl position "$target" >/dev/null 2>&1 || true
+    pct="${2:-}"
+    # Layer 1: never hijack playback when popup_media isn't open (blocks programmatic Eww scale echoes)
+    [[ -e "$MEDIA_OPEN_FLAG" ]] || exit 0
+    [[ "$pct" =~ ^[0-9]+(\.[0-9]+)?$ ]] || exit 0
+
+    # Layer 2: ignore echoes of the exact pct media.sh just pushed to Eww
+    if [[ -r "$LAST_PCT_FILE" ]]; then
+      last_pct=$(< "$LAST_PCT_FILE" || echo "")
+      if [[ "$last_pct" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        if awk -v a="$pct" -v b="$last_pct" 'BEGIN { d = a - b; if (d < 0) d = -d; exit (d < 0.9) ? 0 : 1 }'; then
+          exit 0
+        fi
+      fi
     fi
+
+    # Layer 3: ignore echoes matching the player's actual live position
+    len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
+    cur_pos_s=$(playerctl position 2>/dev/null || echo "")
+    if [[ ! "$len_us" =~ ^[0-9]+$ || "$len_us" -le 0 ]]; then
+      exit 0
+    fi
+    if [[ "$cur_pos_s" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+      if awk -v p="$pct" -v cp="$cur_pos_s" -v l="$len_us" 'BEGIN { cur = (cp * 1e6 / l) * 100.0; d = p - cur; if (d < 0) d = -d; exit (d < 1.5) ? 0 : 1 }'; then
+        exit 0
+      fi
+    fi
+
+    # Layer 4: coalesce rapid drag ticks (latest-value-wins) and pause listen ticks while seeking
+    printf '%s\n' "$pct" > "${SEEK_LATEST_FILE}.$$"
+    mv -f "${SEEK_LATEST_FILE}.$$" "$SEEK_LATEST_FILE"
+    : > "$SEEK_ACTIVE_FILE"
+
+    exec 7>"$SEEK_LOCK_FILE"
+    if ! flock -n 7; then
+      exit 0
+    fi
+
+    sleep 0.04
+    final_pct=""
+    if [[ -r "$SEEK_LATEST_FILE" ]]; then
+      IFS= read -r final_pct < "$SEEK_LATEST_FILE" || final_pct=""
+    fi
+    if [[ "$final_pct" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+      len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
+      if [[ "$len_us" =~ ^[0-9]+$ && "$len_us" -gt 0 ]]; then
+        target=$(awk -v p="$final_pct" -v l="$len_us" 'BEGIN { if (p<0) p=0; if (p>100) p=100; printf "%.1f", (l / 1e6) * (p / 100.0) }')
+        playerctl position "$target" >/dev/null 2>&1 || true
+        sleep 0.05
+      fi
+    fi
+    rm -f "$SEEK_ACTIVE_FILE"
     eww_cmd update media="$(bash "$0" get)"
     ;;
 esac
