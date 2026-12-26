@@ -95,7 +95,7 @@ run_fold_cascade() {
     exec 8>&-
     # Let GTK3 paint frame 0 collapsed flush under the origin pill, then roll out
     # in one continuous GPU-smooth sweep (zero jerky multi-step height thrashing).
-    sleep 0.025
+    sleep 0.012
     if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
       exit 0
     fi
@@ -142,35 +142,44 @@ open_launcher_seq() {
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
   echo "opening" > "$LAUNCHER_STATE_FILE"
-  rm -f "$LAUNCHER_READY_FILE" "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN"
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN"
   : > "$LAUNCHER_OPEN_FLAG"
   close_from_snapshot "$active" "popup_launcher" 0 1
   clear_open_flags
   if (( ready == 0 )); then
-    "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
+    printf 'apps' > "$STATE_DIR/eww-launcher-mode"
+    : > "$STATE_DIR/eww-launcher-query"
+    eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
+    ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" open-bg ) </dev/null >/dev/null 2>&1 &
+  else
+    eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
   fi
-  # Step 0: map popup_launcher at y=0 OVER the still-visible top notch (zero blank gap!)
-  eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
-  if ! grep -q "^popup_backdrop:" <<< "$active"; then
-    eww_cmd open popup_backdrop
-  fi
-  if ! grep -q "^popup_launcher:" <<< "$active"; then
-    eww_cmd open popup_launcher
+  # Step 0: map backdrop & popup_launcher at y=0 OVER the still-visible top notch (zero blank gap!)
+  if grep -q "^popup_backdrop:" <<< "$active"; then
+    if ! grep -q "^popup_launcher:" <<< "$active"; then
+      eww_cmd open popup_launcher
+    fi
+  else
+    if ! grep -q "^popup_launcher:" <<< "$active"; then
+      eww_cmd open-many popup_backdrop popup_launcher
+    else
+      eww_cmd open popup_backdrop
+    fi
   fi
   enter_launcher_submap
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    # Allow compositor to paint popup_launcher covering top notch at y=0, then hide top notch & drop
-    sleep 0.022
+    # Wait one frame for compositor map at y=0, then swap off notch & start smooth drop
+    sleep 0.006
     _check || exit 0
     eww_cmd update launcher_active=true launcher_stage=1
-    # Overlap horizontal/height shell bloom right before pill finishes dropping (no hard stop!)
-    sleep 0.075
+    # Overlap empty-card bloom right into drop glide (zero hard stop, zero Pango relayout)
+    sleep 0.032
     _check || exit 0
     eww_cmd update launcher_stage=2
-    # Fade inner tabs/search/rows cleanly ONCE shell reaches ~85%+ width (no bottom-first clipping!)
-    sleep 0.095
+    # Crossfade tabs/search/rows ONCE shell reaches ~90% size
+    sleep 0.082
     _check || exit 0
     echo "open" > "$LAUNCHER_STATE_FILE"
     eww_cmd update launcher_content=true
@@ -186,29 +195,28 @@ retract_launcher_async() {
   echo "closing" > "$LAUNCHER_STATE_FILE"
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
   leave_launcher_submap
-  # Step 1: fade inner content to opacity 0 while holding FULL 560px width (zero guillotine squish!)
+  # Step 1: crossfade inner content to opacity 0 while holding FULL 560x444 shape (zero guillotine squish!)
   eww_cmd update launcher_content=false active_popup=""
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.070
+    sleep 0.052
     _check || exit 0
-    # Step 2: collapse empty obsidian shell cleanly into pill
-    eww_cmd update launcher_stage=1
-    # Overlap upward glide BEFORE width contraction stops (zero mid-air dwell!)
-    sleep 0.048
-    _check || exit 0
+    # Step 2: collapse empty obsidian shell cleanly into pill AND glide smoothly up to y=0 in ONE motion
     eww_cmd update launcher_stage=0
-    # Step 3: wait for pill arrival at y=0 over notch slot, restore top notch underneath, then close
-    sleep 0.135
+    # Step 3: restore top notch under arriving y=0 pill, then close cleanly
+    sleep 0.118
     _check || exit 0
     eww_cmd update launcher_active=false
-    sleep 0.032
+    sleep 0.012
     _check || exit 0
     force_lock
     if _check; then
       rm -f "$LAUNCHER_ANIM_TOKEN" "$LAUNCHER_ANIM_PID" "$LAUNCHER_STATE_FILE"
-      close_all_now ""
+      eww_cmd close popup_launcher popup_backdrop
+      if [[ ! -e "$LAUNCHER_READY_FILE" ]]; then
+        ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" warm ) </dev/null >/dev/null 2>&1 &
+      fi
     fi
   ) </dev/null >/dev/null 2>&1 &
   echo $! > "$LAUNCHER_ANIM_PID"

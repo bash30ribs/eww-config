@@ -5,60 +5,61 @@
 ;; ============================================================================
 
 (defwidget launcher_popup []
-  (box :class "launcher-wrap" :orientation "v" :space-evenly false
+  (box :class "launcher-wrap" :orientation "v" :space-evenly false :valign "start"
     ;; Vertical drop glide directly from y=0 (notch) to target y=104px
-    (revealer :reveal {launcher_stage >= 1} :transition "slidedown" :duration {launcher_stage >= 1 ? "165ms" : "150ms"}
+    (revealer :reveal {launcher_stage >= 1} :transition "slidedown" :duration {launcher_stage >= 1 ? "120ms" : "115ms"}
       (box :class "launcher-drop-spacer"))
 
     ;; Outer obsidian shell: y=0 pill matches active bar_style; blooms cleanly to 560px drawer
     (box :class {launcher_stage >= 2 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open" : (launcher_stage == 1 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} drop" : "popup-card launcher-card style-${bar_style} theme-${bar_theme}")}
          :style {bar_theme == "wall" ? (launcher_stage >= 2 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
-         :orientation "v" :space-evenly false :spacing 0
+         :orientation "v" :space-evenly false :spacing 0 :valign "start"
       ;; Input is ALWAYS realized & focused from frame 0; visuals stay opacity 0 until launcher_content=true
       (box :class {launcher_content ? "launcher-search-row visible" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
         (input :class {launcher_content ? "launcher-input visible" : "launcher-input"} :hexpand true :value launcher_query
           :onchange "~/.config/eww/scripts/launcher.py search '{}'"
           :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
-      ;; Shell height opens/closes with stage>=2 while inner .launcher-fade keeps content opacity 0
-      ;; until card reaches ~85%+ width (open) and fades content to 0 FIRST before width shrink (close).
-      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration {launcher_stage >= 2 ? "140ms" : "125ms"}
-        (box :class {launcher_content ? "launcher-body launcher-fade visible" : "launcher-body launcher-fade"} :orientation "v" :space-evenly false :spacing 10
-          ;; Mode Tabs (Tab / Shift+Tab cycles modes)
-          (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
-            (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
-              :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
-            (button :class {launcher_mode == "windows" ? "seg-btn active" : "seg-btn"}
-              :onclick "~/.config/eww/scripts/launcher.py mode windows" "󰖯  Windows")
-            (button :class {launcher_mode == "calc" ? "seg-btn active" : "seg-btn"}
-              :onclick "~/.config/eww/scripts/launcher.py mode calc" "󰃬  Calc")
-            (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
-              :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
+      ;; Outer height revealer stays 0px in stage 0/1 (exact 36px y=0 pill); inner crossfade
+      ;; keeps text/tabs hidden during width morph & fades cleanly at full 560px width.
+      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration {launcher_stage >= 2 ? "115ms" : "105ms"}
+        (revealer :reveal {launcher_content} :transition "crossfade" :duration {launcher_content ? "75ms" : "50ms"}
+          (box :class {launcher_content ? "launcher-body launcher-fade visible" : "launcher-body launcher-fade"} :orientation "v" :space-evenly false :spacing 10
+            ;; Mode Tabs (Tab / Shift+Tab cycles modes)
+            (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+              (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
+                :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
+              (button :class {launcher_mode == "windows" ? "seg-btn active" : "seg-btn"}
+                :onclick "~/.config/eww/scripts/launcher.py mode windows" "󰖯  Windows")
+              (button :class {launcher_mode == "calc" ? "seg-btn active" : "seg-btn"}
+                :onclick "~/.config/eww/scripts/launcher.py mode calc" "󰃬  Calc")
+              (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
+                :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
 
-          ;; Results List (Up/Down moves highlight & slides viewport, Enter launches selected)
-          (eventbox
-            :onscroll "~/.config/eww/scripts/launcher.py move $([ '{}' = 'up' ] && echo up || echo down)"
-            (box :orientation "v" :space-evenly false :spacing 6
-              (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
-                :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
-              (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
-                (for item in {launcher_data.items}
-                  (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
-                    :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
-                    (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
-                      (box :class "launcher-icon-wrap" :valign "center" :halign "center"
-                        (for p in {item.icon != "" ? [item.icon] : []}
-                          (image :image-width 24 :image-height 24 :path p))
-                        (label :class "launcher-glyph" :visible {item.icon == ""} :text {item.glyph}))
-                      (box :orientation "v" :space-evenly false :spacing 1 :hexpand true :valign "center"
-                        (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
-                        (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
-              (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
-                :text {launcher_data.pos_label}))))))))
+            ;; Results List (Up/Down moves highlight & slides viewport, Enter launches selected)
+            (eventbox
+              :onscroll "~/.config/eww/scripts/launcher.py move $([ '{}' = 'up' ] && echo up || echo down)"
+              (box :class "launcher-results-stage" :orientation "v" :space-evenly false :spacing 6
+                (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
+                  :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
+                (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
+                  (for item in {launcher_data.items}
+                    (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
+                      :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
+                      (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
+                        (box :class "launcher-icon-wrap" :valign "center" :halign "center"
+                          (for p in {item.icon != "" ? [item.icon] : []}
+                            (image :image-width 24 :image-height 24 :path p))
+                          (label :class "launcher-glyph" :visible {item.icon == ""} :text {item.glyph}))
+                        (box :orientation "v" :space-evenly false :spacing 1 :hexpand true :valign "center"
+                          (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
+                          (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
+                (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
+                  :text {launcher_data.pos_label})))))))))
 
 (defwindow popup_launcher
   :monitor 0
-  :geometry (geometry :x "0px" :y "0px" :width "620px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "0px" :width "620px" :height "580px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-launcher"

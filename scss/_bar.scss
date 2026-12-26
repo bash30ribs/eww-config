@@ -9,13 +9,10 @@
 
 .notch-outer {
   opacity: 1.0;
-  margin-top: 0px;
-  transition: opacity 90ms cubic-bezier(0.16, 1, 0.3, 1),
-              margin-top 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 20ms linear;
 
   &.launcher-away {
     opacity: 0.0;
-    margin-top: -10px;
   }
 }
 
@@ -25,48 +22,15 @@
   background-color: transparent;
 }
 
-@keyframes bolt-pulse {
-  0% { opacity: 0.65; }
-  50% { opacity: 1.0; text-shadow: 0 0 8px rgba(102, 232, 160, 0.65); }
-  100% { opacity: 0.65; }
-}
-
-@keyframes crit-pulse {
-  0% { opacity: 0.72; }
-  50% { opacity: 1.0; text-shadow: 0 0 8px rgba(242, 109, 109, 0.65); }
-  100% { opacity: 0.72; }
-}
-
-@keyframes media-breathe {
-  0% { text-shadow: 0 0 6px rgba(255, 255, 255, 0.18); }
-  50% { text-shadow: 0 0 12px rgba(255, 255, 255, 0.42); }
-  100% { text-shadow: 0 0 6px rgba(255, 255, 255, 0.18); }
-}
-
-@keyframes notif-arrive {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes submap-pulse {
-  0% { opacity: 0.80; }
-  50% { opacity: 1.0; box-shadow: 0 0 10px rgba(255, 198, 92, 0.40); }
-  100% { opacity: 0.80; }
-}
-
 .notch-body {
   background-color: $bg-notch;
   min-height: 36px;
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
   padding: 0 18px;
-  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              margin-top 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              min-height 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              padding 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-radius 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
   &.style-island {
     margin-top: 5px;
@@ -74,7 +38,6 @@
     border-radius: 999px;
     border: 1px solid $hairline;
     padding: 0 16px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
   }
 
   &.style-compact {
@@ -86,7 +49,6 @@
 
   &.has-notif {
     padding: 0 18px;
-    box-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
   }
 }
 
@@ -94,7 +56,6 @@
 .bar-notif {
   background-color: transparent;
   padding: 0 6px;
-  animation: notif-arrive 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .bar-notif-icon {
@@ -118,7 +79,7 @@
 .bar-media-slot {
   background-color: transparent;
   border: none;
-  padding: 0 0 0 18px;
+  padding: 0;
   transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 
   &.paused {
@@ -156,16 +117,14 @@
   font-size: 12px;
   font-weight: 500;
   color: #ffffff;
-  transition: color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              text-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 180ms ease;
 
   &.playing {
-    animation: media-breathe 3.4s ease-in-out infinite;
+    color: #ffffff;
   }
 
   &.paused {
     color: $fg-secondary;
-    text-shadow: none;
   }
 }
 
@@ -173,14 +132,13 @@
   font-size: 11px;
   font-weight: 500;
   color: $fg-muted;
-  transition: color 180ms ease;
+  transition: color 140ms ease;
 }
 
 .bar-submap-pill {
   background-color: $accent-low;
   border-radius: 999px;
   padding: 2px 8px;
-  animation: submap-pulse 1.5s ease-in-out infinite;
 }
 
 .bar-submap-text {
@@ -207,20 +165,16 @@
   padding: 0;
   min-width: 0;
   min-height: 0;
-  transition: color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-              text-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 140ms ease;
 
   &:hover,
   &.active {
     color: #ffffff;
-    text-shadow: 0 0 10px rgba(255, 255, 255, 0.36);
   }
 }
 
 .bar-clock-inner {
   padding: 0 4px;
-  transition: padding 210ms cubic-bezier(0.16, 1, 0.3, 1);
 
   &.expanded {
     padding: 0 18px;
@@ -242,9 +196,7 @@
   padding: 0;
   min-width: 0;
   min-height: 0;
-  transition: color 160ms cubic-bezier(0.16, 1, 0.3, 1),
-              text-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 140ms ease, background-color 140ms ease;
 
   > box,
   > label {
@@ -265,7 +217,6 @@
 
   &.bat-crit {
     color: $accent-crit;
-    animation: crit-pulse 1.4s ease-in-out infinite;
   }
 
   &.bat-chg {
@@ -278,13 +229,11 @@
 
   &.bat-chg .bat-bolt {
     color: $accent-chg;
-    animation: bolt-pulse 1.8s ease-in-out infinite;
   }
 
   &:hover {
     color: #ffffff;
     background-color: rgba(255, 255, 255, 0.09);
-    text-shadow: 0 0 10px rgba(255, 255, 255, 0.38);
   }
 
   &:active {
@@ -348,10 +297,9 @@
   color: $fg-on-white;
   padding: 0;
   margin: 0;
-  transition: min-width 250ms cubic-bezier(0.16, 1, 0.3, 1),
-              min-height 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: min-width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              min-height 160ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 150ms ease;
 
   &.occupied {
     background-color: rgba(255, 255, 255, 0.82);
@@ -365,11 +313,9 @@
     color: $fg-on-white;
     font-family: "JetBrainsMono Nerd Font Propo", "JetBrainsMono Nerd Font", monospace;
     font-size: 10px;
-    box-shadow: 0 0 10px rgba(255, 255, 255, 0.32);
   }
 
   &:hover:not(.active) {
     background-color: rgba(255, 255, 255, 0.90);
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
   }
 }

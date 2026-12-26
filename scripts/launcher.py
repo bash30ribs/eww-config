@@ -722,6 +722,21 @@ def exec_item(item_id):
         _log_launch_error(f"app {target_id} not found in cache")
 
 
+def _touch_ready():
+    try:
+        with open(READY_FILE, "w", encoding="utf-8") as f:
+            f.write("1")
+    except Exception:
+        pass
+
+
+def _clear_ready():
+    try:
+        os.unlink(READY_FILE)
+    except OSError:
+        pass
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "open"
     if cmd == "open":
@@ -730,6 +745,12 @@ def main():
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write("")
         push("apps", "", update_query=True, sel=0)
+        _touch_ready()
+    elif cmd == "open-bg":
+        if read_file_str(QUERY_FILE, "") != "" or read_file_str(MODE_FILE, "apps").strip() != "apps":
+            return
+        if push("apps", "", update_query=False, sel=0):
+            _touch_ready()
     elif cmd == "warm":
         if os.path.exists(OPEN_FLAG):
             return
@@ -738,12 +759,9 @@ def main():
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write("")
         if push("apps", "", update_query=True, sel=0, abort_if_open=True) and not os.path.exists(OPEN_FLAG):
-            try:
-                with open(READY_FILE, "w", encoding="utf-8") as f:
-                    f.write("1")
-            except Exception:
-                pass
+            _touch_ready()
     elif cmd == "mode":
+        _clear_ready()
         m = sys.argv[2] if len(sys.argv) > 2 else "apps"
         if m not in MODE_ORDER:
             m = "apps"
@@ -751,6 +769,7 @@ def main():
             f.write(m)
         push(m, None, sel=0)
     elif cmd in ("cycle-mode", "cycle-mode-prev"):
+        _clear_ready()
         cur = read_file_str(MODE_FILE, "apps").strip() or "apps"
         idx = MODE_ORDER.index(cur) if cur in MODE_ORDER else 0
         delta = 1 if cmd == "cycle-mode" else -1
@@ -759,14 +778,17 @@ def main():
             f.write(m)
         push(m, None, sel=0)
     elif cmd == "move":
+        _clear_ready()
         direction = sys.argv[2] if len(sys.argv) > 2 else "down"
         move_sel(1 if direction == "down" else -1)
     elif cmd == "search":
+        _clear_ready()
         q = " ".join(sys.argv[2:])
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write(q)
         push(None, q, sel=0)
     elif cmd == "accept":
+        _clear_ready()
         q = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else read_file_str(QUERY_FILE, "")
         mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
         # Use cached selection if query matches; otherwise launch top match immediately
@@ -782,9 +804,11 @@ def main():
         if items:
             exec_item(items[0]["id"])
     elif cmd == "launch":
+        _clear_ready()
         if len(sys.argv) > 2:
             exec_item(" ".join(sys.argv[2:]))
     elif cmd == "launch-idx":
+        _clear_ready()
         if len(sys.argv) > 2:
             try:
                 idx = int(sys.argv[2])
