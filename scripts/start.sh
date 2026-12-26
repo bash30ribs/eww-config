@@ -9,13 +9,17 @@ exec 9>"$LOCK"
 flock -n 9 || exit 0
 
 if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
+  # Ensure no competing notification daemons steal org.freedesktop.Notifications from notifyd.py
+  pkill -x swaync dunst mako >/dev/null 2>&1 || true
   # Clear any stale lock/token files or stuck launcher submap from a prior crash
   rm -f "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup*.lock "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd*.lock \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-retract-token \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-ready
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-ready \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-anim-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-anim-pid \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-state
   cur_sm=$(hyprctl submap 2>/dev/null || echo "")
   if [[ "$cur_sm" == "eww-launcher" || "$cur_sm" == "eww-powermenu" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true

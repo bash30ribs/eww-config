@@ -249,7 +249,7 @@
   :monitor 0
   :geometry (geometry :x "0px" :y "0px" :height "36px" :anchor "top center")
   :stacking "fg"
-  :exclusive true
+  :exclusive false
   :focusable false
   :namespace "eww-bar"
   (notch_bar))

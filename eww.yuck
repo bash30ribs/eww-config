@@ -39,6 +39,7 @@
 (defvar launcher_query "")
 (defvar launcher_active false)
 (defvar launcher_stage 0)
+(defvar launcher_content false)
 (defvar launcher_data '{"mode":"apps","count":0,"sel":0,"pos_label":"","items":[]}')
 (defvar snip_mode "rect")
 (defvar snip_delay "0")

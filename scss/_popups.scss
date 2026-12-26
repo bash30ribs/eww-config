@@ -907,45 +907,68 @@
   }
 }
 
-// 4-Mode Spotlight App Drawer / Launcher (notch pill drops via GtkRevealer -> blooms into 560px drawer)
+// 4-Mode Spotlight App Drawer / Launcher
+// Shell geometry matches y=0 notch pill at rest -> drops -> blooms -> fades content cleanly.
 .launcher-wrap {
   background-color: transparent;
 }
 
 .launcher-drop-spacer {
-  min-height: 110px;
+  min-height: 104px;
   background-color: transparent;
 }
 
 .popup-card.launcher-card {
   background-color: $bg-notch;
-  padding: 2px 10px;
+  min-height: 36px;
+  padding: 2px 12px;
   margin-top: 0px;
-  margin-left: 215px;
-  margin-right: 215px;
+  margin-left: 226px;
+  margin-right: 226px;
   margin-bottom: 32px;
-  border-radius: 16px;
-  border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.04);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
-  transition: margin-left 210ms cubic-bezier(0.16, 1, 0.3, 1),
-              margin-right 210ms cubic-bezier(0.16, 1, 0.3, 1),
-              padding 190ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 190ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  // Close curve: snappy cubic-bezier(0.4, 0, 0.2, 1)
+  transition: margin-left 130ms cubic-bezier(0.4, 0, 0.2, 1),
+              margin-right 130ms cubic-bezier(0.4, 0, 0.2, 1),
+              margin-top 130ms cubic-bezier(0.4, 0, 0.2, 1),
+              padding 125ms cubic-bezier(0.4, 0, 0.2, 1),
+              min-height 125ms cubic-bezier(0.4, 0, 0.2, 1),
+              border-radius 130ms cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 120ms cubic-bezier(0.4, 0, 0.2, 1),
+              background-color 125ms cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 130ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.style-island:not(.drop):not(.open) {
+    margin-top: 5px;
+    min-height: 30px;
+    border-radius: 999px;
+    border-color: $hairline;
+  }
+
+  &.style-compact:not(.drop):not(.open) {
+    min-height: 30px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+  }
 
   &.drop {
-    margin-left: 215px;
-    margin-right: 215px;
-    padding: 3px 10px;
+    margin-top: 0px;
+    margin-left: 226px;
+    margin-right: 226px;
+    min-height: 36px;
+    padding: 3px 12px;
     border-radius: 18px;
     border-color: rgba(255, 255, 255, 0.08);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
   }
 
   &.open {
+    margin-top: 0px;
     margin-left: 30px;
     margin-right: 30px;
     padding: 14px;
@@ -955,6 +978,15 @@
     border-top-color: rgba(255, 255, 255, 0.28);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48),
                 inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    // Open curve: silky cubic-bezier(0.22, 1, 0.36, 1)
+    transition: margin-left 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-top 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 145ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 145ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 155ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
@@ -962,22 +994,32 @@
   padding-top: 10px;
 }
 
-.launcher-search-row {
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  padding: 2px 4px;
-  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              padding 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+.launcher-fade {
+  opacity: 0.0;
+  transition: opacity 65ms cubic-bezier(0.4, 0, 0.2, 1);
 
-  &.open {
-    background-color: $bg-surface;
-    border-color: rgba(255, 255, 255, 0.24);
+  &.visible {
+    opacity: 1.0;
+    transition: opacity 80ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.launcher-search-row {
+  opacity: 0.0;
+  background-color: $bg-surface;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  padding: 0px 4px;
+  transition: opacity 65ms cubic-bezier(0.4, 0, 0.2, 1),
+              padding 135ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.visible {
+    opacity: 1.0;
     padding: 7px 14px;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04),
                 inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    transition: opacity 80ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
@@ -988,12 +1030,13 @@
   font-size: 14px;
   font-weight: 500;
   min-width: 0px;
-  padding: 4px 2px;
-  transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 2px 2px;
+  transition: color 75ms ease;
 
-  &.open {
+  &.visible {
     color: $fg-primary;
     caret-color: $fg-primary;
+    padding: 4px 2px;
   }
 }
 

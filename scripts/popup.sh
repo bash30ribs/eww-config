@@ -16,6 +16,8 @@ MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
 LAUNCHER_OPEN_FLAG="$STATE_DIR/eww-launcher-open"
 LAUNCHER_READY_FILE="$STATE_DIR/eww-launcher-ready"
 LAUNCHER_ANIM_TOKEN="$STATE_DIR/eww-launcher-anim-token"
+LAUNCHER_ANIM_PID="$STATE_DIR/eww-launcher-anim-pid"
+LAUNCHER_STATE_FILE="$STATE_DIR/eww-launcher-state"
 MEDIA_HOVER_TOKEN="$STATE_DIR/eww-media-hover-token"
 MEDIA_DISMISS_AT="$STATE_DIR/eww-media-dismiss-at"
 MEDIA_HOVER_OPEN_MS=80
@@ -101,16 +103,29 @@ run_fold_cascade() {
   ) </dev/null >/dev/null 2>&1 &
 }
 
+kill_launcher_anim() {
+  rm -f "$LAUNCHER_ANIM_TOKEN"
+  if [[ -r "$LAUNCHER_ANIM_PID" ]]; then
+    local apid=""
+    IFS= read -r apid < "$LAUNCHER_ANIM_PID" || true
+    if [[ "$apid" =~ ^[0-9]+$ ]] && (( apid != BASHPID )); then
+      kill "$apid" 2>/dev/null || true
+    fi
+    rm -f "$LAUNCHER_ANIM_PID"
+  fi
+}
+
 close_all_now() {
   local active="${1:-}"
   [[ -z "$active" ]] && active=$(eww_query active-windows)
   local was_launcher=0
   grep -q "^popup_launcher:" <<< "$active" && was_launcher=1
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_ANIM_TOKEN"
+  kill_launcher_anim
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
@@ -120,32 +135,83 @@ close_all_now() {
   fi
 }
 
-retract_launcher_async() {
-  local tok="$$:$(date +%s%N)"
+open_launcher_seq() {
+  local active="$1" ready=0 tok
+  kill_launcher_anim
+  [[ -e "$LAUNCHER_READY_FILE" ]] && ready=1
+  tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
-  leave_launcher_submap
-  # Phase 1: fold app drawer back into the sleek notch pill at y=110px (top notch stays hidden!)
-  eww_cmd update launcher_stage=1 active_popup=""
+  echo "opening" > "$LAUNCHER_STATE_FILE"
+  rm -f "$LAUNCHER_READY_FILE" "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN"
+  : > "$LAUNCHER_OPEN_FLAG"
+  close_from_snapshot "$active" "popup_launcher" 0 1
+  clear_open_flags
+  if (( ready == 0 )); then
+    "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
+  fi
+  # Step 0: map popup_launcher at y=0 OVER the still-visible top notch (zero blank gap!)
+  eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
+  if ! grep -q "^popup_backdrop:" <<< "$active"; then
+    eww_cmd open popup_backdrop
+  fi
+  if ! grep -q "^popup_launcher:" <<< "$active"; then
+    eww_cmd open popup_launcher
+  fi
+  enter_launcher_submap
   (
     exec 8>&-
-    sleep 0.21
-    [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-    # Phase 2: collapse the GtkRevealer spacer so the pill glides straight back up to the top bar
+    _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
+    # Allow compositor to paint popup_launcher covering top notch at y=0, then hide top notch & drop
+    sleep 0.022
+    _check || exit 0
+    eww_cmd update launcher_active=true launcher_stage=1
+    # Overlap horizontal/height shell bloom right before pill finishes dropping (no hard stop!)
+    sleep 0.075
+    _check || exit 0
+    eww_cmd update launcher_stage=2
+    # Fade inner tabs/search/rows cleanly ONCE shell reaches ~85%+ width (no bottom-first clipping!)
+    sleep 0.095
+    _check || exit 0
+    echo "open" > "$LAUNCHER_STATE_FILE"
+    eww_cmd update launcher_content=true
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$LAUNCHER_ANIM_PID"
+}
+
+retract_launcher_async() {
+  local tok
+  kill_launcher_anim
+  tok="$$:$(date +%s%N)"
+  echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
+  echo "closing" > "$LAUNCHER_STATE_FILE"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
+  leave_launcher_submap
+  # Step 1: fade inner content to opacity 0 while holding FULL 560px width (zero guillotine squish!)
+  eww_cmd update launcher_content=false active_popup=""
+  (
+    exec 8>&-
+    _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
+    sleep 0.070
+    _check || exit 0
+    # Step 2: collapse empty obsidian shell cleanly into pill
+    eww_cmd update launcher_stage=1
+    # Overlap upward glide BEFORE width contraction stops (zero mid-air dwell!)
+    sleep 0.048
+    _check || exit 0
     eww_cmd update launcher_stage=0
-    sleep 0.20
-    [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-    # Phase 3: pill has arrived back home — restore top notch & time cleanly, then close overlay
+    # Step 3: wait for pill arrival at y=0 over notch slot, restore top notch underneath, then close
+    sleep 0.135
+    _check || exit 0
     eww_cmd update launcher_active=false
-    sleep 0.05
-    if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
-      force_lock
-      if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
-        rm -f "$LAUNCHER_ANIM_TOKEN"
-        close_all_now ""
-      fi
+    sleep 0.032
+    _check || exit 0
+    force_lock
+    if _check; then
+      rm -f "$LAUNCHER_ANIM_TOKEN" "$LAUNCHER_ANIM_PID" "$LAUNCHER_STATE_FILE"
+      close_all_now ""
     fi
   ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$LAUNCHER_ANIM_PID"
 }
 
 retract_and_close_async() {
@@ -207,13 +273,13 @@ calc_popup_pos() {
   w=$(popup_width "$name")
   case "$name" in
     launcher)
-      pos_y=110
+      pos_y=0
       ;;
     snip)
-      pos_y=10
+      pos_y=46
       ;;
     *)
-      pos_y=0
+      pos_y=36
       ;;
   esac
   read -r mon_w cx cy < <(
@@ -294,37 +360,7 @@ refresh_popup() {
 open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
   if [[ "$name" == "launcher" ]]; then
-    local ready=0 tok
-    [[ -e "$LAUNCHER_READY_FILE" ]] && ready=1
-    tok="$$:$(date +%s%N)"
-    echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
-    rm -f "$LAUNCHER_READY_FILE" "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN"
-    : > "$LAUNCHER_OPEN_FLAG"
-    close_from_snapshot "$active" "$target" 0 1
-    clear_open_flags
-    if (( ready == 0 )); then
-      "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
-      eww_cmd update launcher_stage=0
-    fi
-    # Hand off cleanly from top bar notch to the dropping pill on the exact same frame
-    eww_cmd update launcher_active=true launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0
-    if grep -q "^popup_backdrop:" <<< "$active"; then
-      eww_cmd open "$target"
-    else
-      eww_cmd open-many popup_backdrop "$target"
-    fi
-    enter_launcher_submap
-    (
-      exec 8>&-
-      # Let GTK3 paint frame 0 at top bar edge (spacer = 0px), then glide down via GtkRevealer
-      sleep 0.025
-      [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-      eww_cmd update launcher_stage=1
-      # Once pill lands at y=110px, bloom horizontally & unfold into the original 560px drawer
-      sleep 0.21
-      [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
-      eww_cmd update launcher_stage=2
-    ) </dev/null >/dev/null 2>&1 &
+    open_launcher_seq "$active"
     return
   fi
   local pos origin_x
@@ -435,14 +471,20 @@ case "$cmd" in
     target="popup_${name}"
     with_lock
     active=$(eww_query active-windows)
+    if [[ "$name" == "launcher" ]]; then
+      lstate="closed"
+      [[ -r "$LAUNCHER_STATE_FILE" ]] && IFS= read -r lstate < "$LAUNCHER_STATE_FILE" || lstate="closed"
+      if grep -q "^popup_launcher:" <<< "$active" && [[ "$lstate" != "closing" ]]; then
+        retract_launcher_async
+      else
+        open_launcher_seq "$active"
+      fi
+      exit 0
+    fi
     if grep -q "^${target}:" <<< "$active"; then
       rm -f "$MEDIA_HOVER_TOKEN"
       [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
-      if [[ "$name" == "launcher" ]]; then
-        retract_launcher_async
-      else
-        retract_and_close_async
-      fi
+      retract_and_close_async
       exit 0
     fi
     open_target_fast "$active" "$name" "$target"
@@ -579,8 +621,10 @@ case "$cmd" in
   close-launcher)
     with_lock
     active=$(eww_query active-windows)
+    lstate="closed"
+    [[ -r "$LAUNCHER_STATE_FILE" ]] && IFS= read -r lstate < "$LAUNCHER_STATE_FILE" || lstate="closed"
     if grep -q "^popup_launcher:" <<< "$active"; then
-      retract_launcher_async
+      [[ "$lstate" == "closing" ]] || retract_launcher_async
     else
       close_all_now "$active"
     fi
@@ -588,6 +632,7 @@ case "$cmd" in
   close-all)
     # Emergency & backdrop dismiss: ALWAYS reset submap and tokens before lock,
     # never sleep while holding the lock, and never silently drop on lock contention.
+    kill_launcher_anim
     rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED"
     leave_launcher_submap
     force_lock
