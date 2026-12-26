@@ -12,6 +12,7 @@ ART_URL_FILE="$STATE_DIR/eww-media-art.url"
 ART_ACCENT_FILE="$STATE_DIR/eww-media-art.accent"
 MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
 LAST_PCT_FILE="$STATE_DIR/eww-media-last-pct"
+ACTIVE_PLAYER_FILE="$STATE_DIR/eww-media-player"
 SEEK_LATEST_FILE="$STATE_DIR/eww-media-seek-latest"
 SEEK_ACTIVE_FILE="$STATE_DIR/eww-media-seeking"
 SEEK_LOCK_FILE="$STATE_DIR/eww-media-seek.lock"
@@ -19,10 +20,10 @@ PAUSE_GRACE_SEC=6
 
 run_py() {
   local mode="$1"
-  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" <<'PY'
+  exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" "$ACTIVE_PLAYER_FILE" <<'PY'
 import colorsys, html, json, os, select, signal, subprocess, sys, time, urllib.parse, urllib.request
 
-mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file = sys.argv[1:9]
+mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file, active_player_file = sys.argv[1:10]
 grace_sec = float(grace_s)
 
 EMPTY = {
@@ -163,25 +164,49 @@ def next_notch_flip_delay(now):
         return max(0.08, NOTCH_SONG_SEC - phase + 0.02)
     return max(0.08, NOTCH_CYCLE_SEC - phase + 0.02)
 
+def save_active_player(player_inst):
+    try:
+        tmp = active_player_file + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(player_inst or "")
+        os.replace(tmp, active_player_file)
+    except Exception:
+        pass
+
 def query_state():
     global grace_until, was_playing
     now = time.monotonic()
     try:
-        status = subprocess.run(
-            ["playerctl", "status"], capture_output=True, text=True, timeout=1.0
-        ).stdout.strip()
-        if status not in ("Playing", "Paused"):
+        # Query ALL MPRIS players in one call and prefer any actively Playing player
+        # (so e.g. LastWave Playing always beats a Paused Brave tab).
+        sep = "\x1f"
+        fmt = sep.join([
+            "{{playerInstance}}", "{{playerName}}", "{{status}}",
+            "{{title}}", "{{artist}}", "{{album}}",
+            "{{mpris:artUrl}}", "{{mpris:length}}", "{{position}}",
+        ])
+        out = subprocess.run(
+            ["playerctl", "-a", "metadata", "--format", fmt],
+            capture_output=True, text=True, timeout=1.0,
+        ).stdout
+        candidates = []
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            parts = line.split(sep)
+            while len(parts) < 9:
+                parts.append("")
+            inst, name, st, ti, ar, al, au, lu, pu = parts[:9]
+            if st in ("Playing", "Paused"):
+                candidates.append((inst.strip(), name.strip(), st.strip(), ti, ar, al, au, lu, pu))
+        if not candidates:
+            save_active_player("")
             was_playing = False
             grace_until = 0.0
             return EMPTY
-        fmt = "{{playerName}}\t{{title}}\t{{artist}}\t{{album}}\t{{mpris:artUrl}}\t{{mpris:length}}\t{{position}}"
-        raw = subprocess.run(
-            ["playerctl", "metadata", "--format", fmt], capture_output=True, text=True, timeout=1.0
-        ).stdout.rstrip("\n")
-        parts = raw.split("\t")
-        while len(parts) < 7:
-            parts.append("")
-        player, title, artist, album, art_url, length_us, pos_us = parts[:7]
+        chosen = next((c for c in candidates if c[2] == "Playing"), candidates[0])
+        player_inst, player, status, title, artist, album, art_url, length_us, pos_us = chosen
+        save_active_player(player_inst)
 
         # Match NowBarPill.qml clean title/artist fallback rules
         clean_title = title.strip()
@@ -304,7 +329,7 @@ last = emit()
 
 try:
     proc = subprocess.Popen(
-        ["playerctl", "-F", "metadata", "--format", "{{status}}|{{title}}|{{artist}}"],
+        ["playerctl", "-a", "-F", "metadata", "--format", "{{playerInstance}}|{{status}}|{{title}}|{{artist}}"],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -344,21 +369,37 @@ finally:
 PY
 }
 
+active_player_args() {
+  local inst=""
+  if [[ -r "$ACTIVE_PLAYER_FILE" ]]; then
+    inst=$(tr -d '[:space:]' < "$ACTIVE_PLAYER_FILE" 2>/dev/null || echo "")
+  fi
+  if [[ -z "$inst" ]]; then
+    inst=$(playerctl -a metadata --format '{{playerInstance}} {{status}}' 2>/dev/null | awk '$2=="Playing"{print $1; exit}')
+  fi
+  if [[ -n "$inst" ]]; then
+    printf '%s\n' "-p" "$inst"
+  fi
+}
+
 cmd="${1:-get}"
 case "$cmd" in
   get) run_py get ;;
   listen) run_py listen ;;
   toggle)
-    playerctl play-pause >/dev/null 2>&1 || true
+    mapfile -t pargs < <(active_player_args)
+    playerctl "${pargs[@]}" play-pause >/dev/null 2>&1 || true
     eww_cmd update media="$(bash "$0" get)"
     ;;
   next)
-    playerctl next >/dev/null 2>&1 || true
+    mapfile -t pargs < <(active_player_args)
+    playerctl "${pargs[@]}" next >/dev/null 2>&1 || true
     sleep 0.15
     eww_cmd update media="$(bash "$0" get)"
     ;;
   prev)
-    playerctl previous >/dev/null 2>&1 || true
+    mapfile -t pargs < <(active_player_args)
+    playerctl "${pargs[@]}" previous >/dev/null 2>&1 || true
     sleep 0.15
     eww_cmd update media="$(bash "$0" get)"
     ;;
@@ -367,6 +408,7 @@ case "$cmd" in
     # Layer 1: never hijack playback when popup_media isn't open (blocks programmatic Eww scale echoes)
     [[ -e "$MEDIA_OPEN_FLAG" ]] || exit 0
     [[ "$pct" =~ ^[0-9]+(\.[0-9]+)?$ ]] || exit 0
+    mapfile -t pargs < <(active_player_args)
 
     # Layer 2: ignore echoes of the exact pct media.sh just pushed to Eww
     if [[ -r "$LAST_PCT_FILE" ]]; then
@@ -379,8 +421,8 @@ case "$cmd" in
     fi
 
     # Layer 3: ignore echoes matching the player's actual live position
-    len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
-    cur_pos_s=$(playerctl position 2>/dev/null || echo "")
+    len_us=$(playerctl "${pargs[@]}" metadata mpris:length 2>/dev/null || echo 0)
+    cur_pos_s=$(playerctl "${pargs[@]}" position 2>/dev/null || echo "")
     if [[ ! "$len_us" =~ ^[0-9]+$ || "$len_us" -le 0 ]]; then
       exit 0
     fi
@@ -406,10 +448,10 @@ case "$cmd" in
       IFS= read -r final_pct < "$SEEK_LATEST_FILE" || final_pct=""
     fi
     if [[ "$final_pct" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-      len_us=$(playerctl metadata mpris:length 2>/dev/null || echo 0)
+      len_us=$(playerctl "${pargs[@]}" metadata mpris:length 2>/dev/null || echo 0)
       if [[ "$len_us" =~ ^[0-9]+$ && "$len_us" -gt 0 ]]; then
         target=$(awk -v p="$final_pct" -v l="$len_us" 'BEGIN { if (p<0) p=0; if (p>100) p=100; printf "%.1f", (l / 1e6) * (p / 100.0) }')
-        playerctl position "$target" >/dev/null 2>&1 || true
+        playerctl "${pargs[@]}" position "$target" >/dev/null 2>&1 || true
         sleep 0.05
       fi
     fi
