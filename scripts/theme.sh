@@ -105,12 +105,11 @@ case "$cmd" in
     cur="notch"
     [[ -r "$STYLE_FILE" ]] && cur=$(tr -d '[:space:]' < "$STYLE_FILE")
     case "$cur" in
-      notch)   next="island";  label="Island Bar" ;;
-      island)  next="compact"; label="Compact Bar" ;;
-      *)       next="notch";   label="Notch Bar" ;;
+      notch)   next="island" ;;
+      island)  next="compact" ;;
+      *)       next="notch" ;;
     esac
     printf '%s\n' "$next" > "$STYLE_FILE"
     eww_cmd update bar_style="$next"
-    "$CFG/scripts/osd.sh" show "󰕮" "$label" -1 >/dev/null 2>&1 &
     ;;
 esac
