@@ -13,6 +13,9 @@ POPUP_LOCK="$STATE_DIR/eww-popup.lock"
 CLIP_SCROLL_STATE="$STATE_DIR/eww-clip-scroll"
 CC_OPEN_FLAG="$STATE_DIR/eww-cc-open"
 MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
+LAUNCHER_OPEN_FLAG="$STATE_DIR/eww-launcher-open"
+LAUNCHER_READY_FILE="$STATE_DIR/eww-launcher-ready"
+LAUNCHER_ANIM_TOKEN="$STATE_DIR/eww-launcher-anim-token"
 MEDIA_HOVER_TOKEN="$STATE_DIR/eww-media-hover-token"
 MEDIA_DISMISS_AT="$STATE_DIR/eww-media-dismiss-at"
 MEDIA_HOVER_OPEN_MS=80
@@ -101,15 +104,44 @@ run_fold_cascade() {
 close_all_now() {
   local active="${1:-}"
   [[ -z "$active" ]] && active=$(eww_query active-windows)
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED"
+  local was_launcher=0
+  grep -q "^popup_launcher:" <<< "$active" && was_launcher=1
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_ANIM_TOKEN"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
   fi
+  if (( was_launcher == 1 )); then
+    ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" warm ) </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+retract_launcher_async() {
+  local tok="$$:$(date +%s%N)"
+  echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
+  leave_launcher_submap
+  # Fold app drawer back into the notch pill at y=110px
+  eww_cmd update launcher_stage=1 active_popup=""
+  (
+    exec 8>&-
+    sleep 0.15
+    [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
+    # Slide the pill back up to the top bar & restore original notch/time
+    eww_cmd update launcher_stage=0 launcher_active=false
+    sleep 0.19
+    if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
+      force_lock
+      if [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; then
+        rm -f "$LAUNCHER_ANIM_TOKEN"
+        close_all_now ""
+      fi
+    fi
+  ) </dev/null >/dev/null 2>&1 &
 }
 
 retract_and_close_async() {
@@ -257,6 +289,38 @@ refresh_popup() {
 
 open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
+  if [[ "$name" == "launcher" ]]; then
+    local ready=0 tok
+    [[ -e "$LAUNCHER_READY_FILE" ]] && ready=1
+    tok="$$:$(date +%s%N)"
+    echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
+    rm -f "$LAUNCHER_READY_FILE" "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN"
+    : > "$LAUNCHER_OPEN_FLAG"
+    close_from_snapshot "$active" "$target" 0 1
+    clear_open_flags
+    if (( ready == 0 )); then
+      "$HOME/.config/eww/scripts/launcher.py" open >/dev/null 2>&1 || true
+      eww_cmd update launcher_stage=0 launcher_active=false
+    fi
+    if grep -q "^popup_backdrop:" <<< "$active"; then
+      eww_cmd open "$target"
+    else
+      eww_cmd open-many popup_backdrop "$target"
+    fi
+    enter_launcher_submap
+    (
+      exec 8>&-
+      # Stage 1: top notch leaves & drops down as a compact black pill to y=110px.
+      sleep 0.016
+      [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
+      eww_cmd update active_popup="launcher" popup_revealed="" popup_fold=0 launcher_active=true launcher_stage=1
+      # Stage 2: pill expands right there into the original 560px app drawer.
+      sleep 0.19
+      [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]] || exit 0
+      eww_cmd update launcher_stage=2
+    ) </dev/null >/dev/null 2>&1 &
+    return
+  fi
   local pos origin_x
   rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN"
   if [[ "$name" != "launcher" ]]; then
@@ -369,7 +433,7 @@ case "$cmd" in
       rm -f "$MEDIA_HOVER_TOKEN"
       [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
       if [[ "$name" == "launcher" ]]; then
-        close_all_now "$active"
+        retract_launcher_async
       else
         retract_and_close_async
       fi
@@ -504,6 +568,15 @@ case "$cmd" in
       eww_cmd close top_bar
     else
       eww_cmd open top_bar
+    fi
+    ;;
+  close-launcher)
+    with_lock
+    active=$(eww_query active-windows)
+    if grep -q "^popup_launcher:" <<< "$active"; then
+      retract_launcher_async
+    else
+      close_all_now "$active"
     fi
     ;;
   close-all)

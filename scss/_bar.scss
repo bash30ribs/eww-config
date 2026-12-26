@@ -7,6 +7,18 @@
   background-color: transparent;
 }
 
+.notch-outer {
+  opacity: 1.0;
+  margin-top: 0px;
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1),
+              margin-top 180ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  &.launcher-away {
+    opacity: 0.0;
+    margin-top: -12px;
+  }
+}
+
 .notch-ear {
   min-width: 14px;
   min-height: 14px;

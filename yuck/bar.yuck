@@ -167,7 +167,7 @@
     :onhover "~/.config/eww/scripts/popup.sh hover-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh hover-leave"
     :onscroll "~/.config/eww/scripts/popup.sh clip-scroll {}"
-    (box :class "notch-outer style-${bar_style}" :orientation "h" :space-evenly false :valign "start"
+    (box :class {launcher_active ? "notch-outer style-${bar_style} launcher-away" : "notch-outer style-${bar_style}"} :orientation "h" :space-evenly false :valign "start"
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
       (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : "notch-body style-${bar_style} theme-${bar_theme}"}
            :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}

@@ -14,7 +14,8 @@ if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-retract-token \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-fold-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-popup-hovered \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-osd-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-hover-token \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-ready
   cur_sm=$(hyprctl submap 2>/dev/null || echo "")
   if [[ "$cur_sm" == "eww-launcher" || "$cur_sm" == "eww-powermenu" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
@@ -53,3 +54,4 @@ if [[ -r "$CFG/theme-preset" ]]; then
 fi
 
 ( exec 9>&-; "$CFG/scripts/clipboard.sh" sync >/dev/null 2>&1 & )
+( exec 9>&-; "$CFG/scripts/launcher.py" warm >/dev/null 2>&1 & )

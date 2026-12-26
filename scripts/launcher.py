@@ -11,6 +11,7 @@ Features:
 
 import ast
 import configparser
+import hashlib
 import json
 import math
 import operator
@@ -23,8 +24,9 @@ import sys
 import time
 
 CACHE_DIR = os.path.expanduser("~/.cache/eww")
+ICONS_CACHE_DIR = os.path.join(CACHE_DIR, "launcher-icons")
 APPS_CACHE = os.path.join(CACHE_DIR, "launcher-apps.json")
-APPS_CACHE_VER = 2
+APPS_CACHE_VER = 3
 LAUNCHER_LOG = "/tmp/eww-launcher.log"
 HIST_FILE = os.path.expanduser("~/.local/state/eww/launcher-recent.json")
 STATE_DIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
@@ -32,6 +34,8 @@ MODE_FILE = os.path.join(STATE_DIR, "eww-launcher-mode")
 QUERY_FILE = os.path.join(STATE_DIR, "eww-launcher-query")
 SEL_FILE = os.path.join(STATE_DIR, "eww-launcher-sel")
 ITEMS_CACHE = os.path.join(STATE_DIR, "eww-launcher-items.json")
+READY_FILE = os.path.join(STATE_DIR, "eww-launcher-ready")
+OPEN_FLAG = os.path.join(STATE_DIR, "eww-launcher-open")
 MODE_ORDER = ["apps", "windows", "calc", "cmd"]
 VIEW_SIZE = 6
 
@@ -167,6 +171,30 @@ def resolve_icon_path(icon_name):
     return ""
 
 
+def cache_icon_png(src_path, size=48):
+    if not src_path or not os.path.isfile(src_path):
+        return src_path
+    try:
+        st = os.stat(src_path)
+        if src_path.lower().endswith(".png") and st.st_size <= 8192:
+            return src_path
+        os.makedirs(ICONS_CACHE_DIR, exist_ok=True)
+        key = f"{src_path}:{int(st.st_mtime)}:{st.st_size}:{size}".encode("utf-8")
+        dst = os.path.join(ICONS_CACHE_DIR, f"{hashlib.sha1(key).hexdigest()}.png")
+        if os.path.isfile(dst):
+            return dst
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(src_path, size, size, True)
+        pb.savev(dst, "png", [], [])
+        if os.path.isfile(dst):
+            return dst
+    except Exception:
+        pass
+    return src_path
+
+
 def load_apps(force=False):
     os.makedirs(CACHE_DIR, exist_ok=True)
     # Compute directory mtimes to skip rescanning when unchanged
@@ -267,7 +295,7 @@ def load_apps(force=False):
             if work_dir and not os.path.isdir(os.path.expanduser(work_dir)):
                 work_dir = ""
             icon_raw = sec.get("Icon", "").strip()
-            icon_path = resolve_icon_path(icon_raw)
+            icon_path = cache_icon_png(resolve_icon_path(icon_raw))
             seen_ids.add(app_id)
             apps.append({
                 "id": f"app:{app_id}",
@@ -508,13 +536,15 @@ def save_items_cache(mode, eff_mode, query, sel, offset, items):
         pass
 
 
-def push(mode=None, query=None, update_query=False, sel=0):
+def push(mode=None, query=None, update_query=False, sel=0, abort_if_open=False):
     if mode is None:
         mode = read_file_str(MODE_FILE, "apps").strip() or "apps"
     if query is None:
         query = read_file_str(QUERY_FILE, "")
     eff_mode, raw_items = build_results(mode, query)
     sel, offset, all_items = annotate_selection(raw_items, sel, 0)
+    if abort_if_open and os.path.exists(OPEN_FLAG):
+        return False
     save_items_cache(mode, eff_mode, query, sel, offset, all_items)
     vis_items = all_items[offset : offset + VIEW_SIZE]
     pos_label = f"{sel + 1}/{len(all_items)}" if len(all_items) > VIEW_SIZE else ""
@@ -529,13 +559,16 @@ def push(mode=None, query=None, update_query=False, sel=0):
     args = ["eww", "--config", eww_cfg, "--no-daemonize", "update", f"launcher_mode={mode}", f"launcher_data={payload}"]
     if update_query:
         args.append(f"launcher_query={query}")
+    if abort_if_open and os.path.exists(OPEN_FLAG):
+        return False
     try:
         subprocess.run(
             args,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5,
         )
     except Exception:
-        pass
+        return False
+    return True
 
 
 def move_sel(delta):
@@ -592,8 +625,8 @@ def exec_item(item_id):
     subprocess.run(["hyprctl", "dispatch", 'hl.dsp.submap("reset")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
     osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
-    # Dismiss overlay asynchronously so app launch starts immediately
-    subprocess.Popen([popup_sh, "close-all"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Retract the notch smoothly while launching the app immediately in parallel
+    subprocess.Popen([popup_sh, "close-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     env = _launch_env()
 
     if item_id.startswith("calc:"):
@@ -697,6 +730,19 @@ def main():
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write("")
         push("apps", "", update_query=True, sel=0)
+    elif cmd == "warm":
+        if os.path.exists(OPEN_FLAG):
+            return
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            f.write("apps")
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write("")
+        if push("apps", "", update_query=True, sel=0, abort_if_open=True) and not os.path.exists(OPEN_FLAG):
+            try:
+                with open(READY_FILE, "w", encoding="utf-8") as f:
+                    f.write("1")
+            except Exception:
+                pass
     elif cmd == "mode":
         m = sys.argv[2] if len(sys.argv) > 2 else "apps"
         if m not in MODE_ORDER:

@@ -1,53 +1,59 @@
 ;; ============================================================================
 ;; Minimal Monochrome Spotlight App Drawer / Launcher (4-Mode)
+;; Notch drops down to y=110px and opens into the app drawer.
+;; Stays open until click/Enter/Esc; returns to top bar on close.
 ;; Apps · Windows (@) · Calc (=) · Commands (>)
 ;; ============================================================================
 
 (defwidget launcher_popup []
-  (box :class "popup-card launcher-card theme-${bar_theme}"
-       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 10
-    ;; Clean Auto-Focused Input (no search button — type directly, Enter launches top match)
-    (box :class "launcher-search-row" :orientation "h" :space-evenly false :valign "center"
-      (input :class "launcher-input" :hexpand true :value launcher_query
-        :onchange "~/.config/eww/scripts/launcher.py search '{}'"
-        :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
+  (box :class "launcher-wrap" :orientation "v" :space-evenly false
+    (box :class {launcher_stage >= 2 ? "popup-card launcher-card theme-${bar_theme} open" : (launcher_stage == 1 ? "popup-card launcher-card theme-${bar_theme} drop" : "popup-card launcher-card theme-${bar_theme}")}
+         :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
+         :orientation "v" :space-evenly false :spacing 0
+      ;; Clean Auto-Focused Input (always mounted & visible from frame 0 so typing searches immediately)
+      (box :class {launcher_stage >= 2 ? "launcher-search-row open" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
+        (input :class "launcher-input" :hexpand true :value launcher_query
+          :onchange "~/.config/eww/scripts/launcher.py search '{}'"
+          :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
-    ;; Mode Tabs (Tab / Shift+Tab cycles modes)
-    (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
-      (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
-        :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
-      (button :class {launcher_mode == "windows" ? "seg-btn active" : "seg-btn"}
-        :onclick "~/.config/eww/scripts/launcher.py mode windows" "󰖯  Windows")
-      (button :class {launcher_mode == "calc" ? "seg-btn active" : "seg-btn"}
-        :onclick "~/.config/eww/scripts/launcher.py mode calc" "󰃬  Calc")
-      (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
-        :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
+      ;; Mode Tabs + Results List unfold once the notch pill lands at y=110px
+      (revealer :reveal {launcher_stage >= 2} :transition "slidedown" :duration "190ms"
+        (box :class "launcher-body" :orientation "v" :space-evenly false :spacing 10
+          ;; Mode Tabs (Tab / Shift+Tab cycles modes)
+          (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
+            (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
+            (button :class {launcher_mode == "windows" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/launcher.py mode windows" "󰖯  Windows")
+            (button :class {launcher_mode == "calc" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/launcher.py mode calc" "󰃬  Calc")
+            (button :class {launcher_mode == "cmd" ? "seg-btn active" : "seg-btn"}
+              :onclick "~/.config/eww/scripts/launcher.py mode cmd" "󰆍  Commands"))
 
-    ;; Results List (Up/Down moves highlight & slides viewport, Enter launches selected)
-    (eventbox
-      :onscroll "~/.config/eww/scripts/launcher.py move $([ '{}' = 'up' ] && echo up || echo down)"
-      (box :orientation "v" :space-evenly false :spacing 6
-        (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
-          :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
-        (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
-          (for item in {launcher_data.items}
-            (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
-              :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
-              (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
-                (box :class "launcher-icon-wrap" :valign "center" :halign "center"
-                  (for p in {item.icon != "" ? [item.icon] : []}
-                    (image :image-width 24 :image-height 24 :path p))
-                  (label :class "launcher-glyph" :visible {item.icon == ""} :text {item.glyph}))
-                (box :orientation "v" :space-evenly false :spacing 1 :hexpand true :valign "center"
-                  (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
-                  (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
-        (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
-          :text {launcher_data.pos_label})))) )
+          ;; Results List (Up/Down moves highlight & slides viewport, Enter launches selected)
+          (eventbox
+            :onscroll "~/.config/eww/scripts/launcher.py move $([ '{}' = 'up' ] && echo up || echo down)"
+            (box :orientation "v" :space-evenly false :spacing 6
+              (label :class "clip-empty" :visible {launcher_data.count == 0} :halign "center"
+                :text {launcher_data.mode == "calc" ? "Type an expression (e.g. 24*60)" : "No results"})
+              (box :visible {launcher_data.count > 0} :orientation "v" :space-evenly false :spacing 4 :class "launcher-list"
+                (for item in {launcher_data.items}
+                  (button :class {item.selected ? "launcher-row selected" : "launcher-row"}
+                    :onclick "~/.config/eww/scripts/launcher.py launch-idx ${item.idx}"
+                    (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
+                      (box :class "launcher-icon-wrap" :valign "center" :halign "center"
+                        (for p in {item.icon != "" ? [item.icon] : []}
+                          (image :image-width 24 :image-height 24 :path p))
+                        (label :class "launcher-glyph" :visible {item.icon == ""} :text {item.glyph}))
+                      (box :orientation "v" :space-evenly false :spacing 1 :hexpand true :valign "center"
+                        (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
+                        (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
+              (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
+                :text {launcher_data.pos_label}))))))))
 
 (defwindow popup_launcher
   :monitor 0
-  :geometry (geometry :x "0px" :y "110px" :width "560px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "0px" :width "560px" :anchor "top center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-launcher"
