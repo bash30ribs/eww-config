@@ -75,7 +75,24 @@ stop_recording() {
   rm -f "$REC_PID_FILE" "$REC_FILE_FILE"
   push_state
   if [[ -n "$rec_file" && -s "$rec_file" ]]; then
-    notify-send -a "Screen Recording" "Recording Saved" "$(basename "$rec_file") · ~/Videos/Recordings" >/dev/null 2>&1 || true
+    local final_file="$rec_file"
+    if [[ "$rec_file" == *.mkv ]]; then
+      local mp4_file="${rec_file%.mkv}.mp4"
+      if command -v ffmpeg >/dev/null 2>&1; then
+        # Fast lossless remux to MP4 with moov atom at front (+faststart)
+        if ffmpeg -y -loglevel error -i "$rec_file" -c:v copy -c:a copy -movflags +faststart "$mp4_file" >/dev/null 2>&1 && [[ -s "$mp4_file" ]]; then
+          rm -f "$rec_file"
+          final_file="$mp4_file"
+        elif ffmpeg -y -loglevel error -i "$rec_file" \
+            -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" \
+            -c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p -crf 20 -preset fast \
+            -c:a aac -b:a 128k -movflags +faststart "$mp4_file" >/dev/null 2>&1 && [[ -s "$mp4_file" ]]; then
+          rm -f "$rec_file"
+          final_file="$mp4_file"
+        fi
+      fi
+    fi
+    notify-send -a "Screen Recording" "Recording Saved" "$(basename "$final_file") · ~/Videos/Recordings" >/dev/null 2>&1 || true
   else
     notify-send -a "Screen Recording" "Recording Stopped" >/dev/null 2>&1 || true
   fi
@@ -149,8 +166,21 @@ case "$cmd" in
       fi
 
       ts=$(date +%Y%m%d-%H%M%S)
-      out="$REC_DIR/recording-${ts}.mp4"
-      rec_args=(-y -f "$out")
+      # Record crash-safely to MKV in universal H.264/yuv420p/level 4.1/even dims,
+      # then losslessly remux to faststart MP4 on clean SIGINT stop.
+      out="$REC_DIR/recording-${ts}.mkv"
+      rec_args=(
+        -y
+        -c libx264
+        -x yuv420p
+        -p profile=high
+        -p level=4.1
+        -p crf=20
+        -p preset=veryfast
+        -p color_range=tv
+        -F "scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p"
+        -f "$out"
+      )
 
       geom=""
       case "$mode" in
