@@ -21,7 +21,7 @@ PAUSE_GRACE_SEC=6
 run_py() {
   local mode="$1"
   exec python3 - "$mode" "$ART_FILE" "$ART_URL_FILE" "$ART_ACCENT_FILE" "$MEDIA_OPEN_FLAG" "$PAUSE_GRACE_SEC" "$LAST_PCT_FILE" "$SEEK_ACTIVE_FILE" "$ACTIVE_PLAYER_FILE" <<'PY'
-import colorsys, html, json, os, select, signal, subprocess, sys, time, urllib.parse, urllib.request
+import colorsys, html, json, os, select, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 mode, art_file, art_url_file, accent_file, open_flag, grace_s, last_pct_file, seek_active_file, active_player_file = sys.argv[1:10]
 grace_sec = float(grace_s)
@@ -91,7 +91,51 @@ def extract_accent(path):
     except Exception:
         return "#f7f7fa"
 
+art_lock = threading.Lock()
+art_fetching_url = ""
+art_requested_url = ""
+wake_r, wake_w = (None, None)
+if mode == "listen":
+    wake_r, wake_w = os.pipe()
+    os.set_blocking(wake_r, False)
+    os.set_blocking(wake_w, False)
+
+def _notify_wake():
+    if wake_w is not None:
+        try:
+            os.write(wake_w, b"1")
+        except Exception:
+            pass
+
+def _bg_fetch_art(url):
+    global art_fetching_url
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "eww-media/1.0"})
+        with urllib.request.urlopen(req, timeout=2.5) as r:
+            data = r.read(2 * 1024 * 1024)
+        if data:
+            with art_lock:
+                if art_requested_url != url:
+                    return
+            tmp = art_file + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, art_file)
+            acc = extract_accent(art_file)
+            with open(art_url_file, "w", encoding="utf-8") as f:
+                f.write(url)
+            with open(accent_file, "w", encoding="utf-8") as f:
+                f.write(acc)
+            _notify_wake()
+    except Exception:
+        pass
+    finally:
+        with art_lock:
+            if art_fetching_url == url:
+                art_fetching_url = ""
+
 def fetch_art_and_accent(art_url):
+    global art_fetching_url, art_requested_url
     if not art_url:
         return "", "#f7f7fa"
     if art_url.startswith("file://"):
@@ -114,55 +158,66 @@ def fetch_art_and_accent(art_url):
                 except Exception:
                     pass
             return art_file, acc
-        try:
-            req = urllib.request.Request(art_url, headers={"User-Agent": "eww-media/1.0"})
-            with urllib.request.urlopen(req, timeout=2.5) as r:
-                data = r.read(2 * 1024 * 1024)
-            if data:
-                tmp = art_file + ".tmp"
-                with open(tmp, "wb") as f:
-                    f.write(data)
-                os.replace(tmp, art_file)
-                acc = extract_accent(art_file)
-                with open(art_url_file, "w", encoding="utf-8") as f:
-                    f.write(art_url)
-                with open(accent_file, "w", encoding="utf-8") as f:
-                    f.write(acc)
-                return art_file, acc
-        except Exception:
+        # Synchronous in one-shot `get`; strictly non-blocking in `listen` so 0.7s flips never stall
+        if mode != "listen":
+            try:
+                req = urllib.request.Request(art_url, headers={"User-Agent": "eww-media/1.0"})
+                with urllib.request.urlopen(req, timeout=2.5) as r:
+                    data = r.read(2 * 1024 * 1024)
+                if data:
+                    tmp = art_file + ".tmp"
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp, art_file)
+                    acc = extract_accent(art_file)
+                    with open(art_url_file, "w", encoding="utf-8") as f:
+                        f.write(art_url)
+                    with open(accent_file, "w", encoding="utf-8") as f:
+                        f.write(acc)
+                    return art_file, acc
+            except Exception:
+                return "", "#f7f7fa"
+        else:
+            with art_lock:
+                art_requested_url = art_url
+                if art_fetching_url != art_url:
+                    art_fetching_url = art_url
+                    threading.Thread(target=_bg_fetch_art, args=(art_url,), daemon=True).start()
             return "", "#f7f7fa"
     return "", "#f7f7fa"
 
 grace_until = 0.0
 was_playing = False
 # Alternating collapsed-notch cadence while playing:
-# show Song for 10s (with progressive accent sweep), then Time for 3s.
+# show Song for 10s (with progressive accent sweep), then Time peek for 0.7s max.
 NOTCH_SONG_SEC = 10.0
-NOTCH_TIME_SEC = 3.0
-NOTCH_CYCLE_SEC = NOTCH_SONG_SEC + NOTCH_TIME_SEC
-notch_cycle_start = 0.0
+NOTCH_TIME_SEC = 0.70
+notch_show_song_state = False
+notch_next_flip_at = 0.0
 last_track_key = ""
 
 def compute_notch_show_song(playing, track_key, now):
-    global notch_cycle_start, last_track_key
+    global notch_show_song_state, notch_next_flip_at, last_track_key
     if not playing:
         last_track_key = ""
-        notch_cycle_start = 0.0
+        notch_show_song_state = False
+        notch_next_flip_at = 0.0
         return False
-    if track_key != last_track_key or notch_cycle_start <= 0.0:
+    if track_key != last_track_key or notch_next_flip_at <= 0.0:
         last_track_key = track_key
-        notch_cycle_start = now
+        notch_show_song_state = True
+        notch_next_flip_at = now + NOTCH_SONG_SEC
         return True
-    phase = (now - notch_cycle_start) % NOTCH_CYCLE_SEC
-    return phase < NOTCH_SONG_SEC
+    if now >= notch_next_flip_at:
+        notch_show_song_state = not notch_show_song_state
+        dur = NOTCH_SONG_SEC if notch_show_song_state else NOTCH_TIME_SEC
+        notch_next_flip_at = now + dur
+    return notch_show_song_state
 
 def next_notch_flip_delay(now):
-    if notch_cycle_start <= 0.0:
+    if notch_next_flip_at <= 0.0:
         return 1.0
-    phase = (now - notch_cycle_start) % NOTCH_CYCLE_SEC
-    if phase < NOTCH_SONG_SEC:
-        return max(0.08, NOTCH_SONG_SEC - phase + 0.02)
-    return max(0.08, NOTCH_CYCLE_SEC - phase + 0.02)
+    return max(0.004, notch_next_flip_at - now)
 
 def save_active_player(player_inst):
     try:
@@ -320,8 +375,16 @@ def seek_in_progress():
     except Exception:
         return False
 
+prev_emit_show_song = None
+
 def emit():
     st = query_state()
+    global notch_next_flip_at, prev_emit_show_song
+    cur_show_song = bool(st.get("notch_show_song"))
+    # Anchor the 0.70s Time window strictly on the True->False transition right as JSON flushes
+    if st.get("playing") and prev_emit_show_song is True and not cur_show_song:
+        notch_next_flip_at = time.monotonic() + (NOTCH_TIME_SEC - 0.015)
+    prev_emit_show_song = cur_show_song if st.get("playing") else None
     print(json.dumps(st), flush=True)
     return st
 
@@ -335,6 +398,7 @@ try:
         text=True,
     )
     fd = proc.stdout.fileno()
+    watch_fds = [fd, wake_r] if wake_r is not None else [fd]
     while not stop and proc.poll() is None:
         now = time.monotonic()
         popup_open = os.path.exists(open_flag)
@@ -346,15 +410,31 @@ try:
             timeout = max(0.1, grace_until - now + 0.05)
         else:
             timeout = 15.0
-        r, _, _ = select.select([fd], [], [], timeout)
+        r, _, _ = select.select(watch_fds, [], [], timeout)
         if r:
-            line = proc.stdout.readline()
-            if not line:
-                break
+            if wake_r is not None and wake_r in r:
+                try:
+                    os.read(wake_r, 64)
+                except Exception:
+                    pass
+            if fd in r:
+                line = proc.stdout.readline()
+                if not line:
+                    break
             if not seek_in_progress():
                 last = emit()
         else:
             if not seek_in_progress():
+                now_cb = time.monotonic()
+                # Exact zero-lag boundary flip back from 0.7s Time peek -> Song
+                if last.get("playing") and not notch_show_song_state and notch_next_flip_at > 0.0 and now_cb >= notch_next_flip_at:
+                    notch_show_song_state = True
+                    notch_next_flip_at = now_cb + NOTCH_SONG_SEC
+                    fast = dict(last)
+                    fast["notch_show_song"] = True
+                    print(json.dumps(fast), flush=True)
+                    last = fast
+                    continue
                 last = emit()
 finally:
     if proc and proc.poll() is None:
