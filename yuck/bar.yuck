@@ -178,31 +178,31 @@
           :duration "175ms"
           :valign "center"
           (bar_left))
-        ;; Center slot: Dynamic Island width morph + crisp 0.3s Time peek swap (no text collision)
+        ;; Center slot: Dynamic Island width morph + fast-out/bloom-in swap (no text collision)
         ;; Expanded -> always Clock; Collapsed while playing -> 10s Song <-> 0.3s Time peek
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
           :transition "slideright"
-          :duration {bar_expanded ? "175ms" : "65ms"}
+          :duration {bar_expanded ? "175ms" : "90ms"}
           :valign "center"
           :halign "center"
           (revealer
             :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
             :transition "crossfade"
-            :duration {bar_expanded ? "0ms" : (!media.notch_show_song ? "65ms" : "30ms")}
+            :duration {bar_expanded ? "0ms" : (!media.notch_show_song ? "95ms" : "35ms")}
             :valign "center"
             :halign "center"
             (bar_clock)))
         (revealer
           :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
           :transition "slideleft"
-          :duration "75ms"
+          :duration "105ms"
           :valign "center"
           :halign "center"
           (revealer
             :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
             :transition "crossfade"
-            :duration {(!bar_expanded && media.notch_show_song) ? "75ms" : "30ms"}
+            :duration {(!bar_expanded && media.notch_show_song) ? "105ms" : "35ms"}
             :valign "center"
             :halign "center"
             (bar_notch_song)))
@@ -216,13 +216,13 @@
         (revealer
           :reveal {notif.active}
           :transition "slideright"
-          :duration "150ms"
+          :duration "240ms"
           :valign "center"
           :halign "center"
           (revealer
             :reveal {notif.active}
             :transition "crossfade"
-            :duration "150ms"
+            :duration "220ms"
             :valign "center"
             :halign "center"
             (bar_notif)))

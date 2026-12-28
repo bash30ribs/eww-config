@@ -6,7 +6,7 @@
 
 (defwindow popup_backdrop
   :monitor 0
-  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "100%" :anchor "top left")
+  :geometry (geometry :x "0px" :y "36px" :width "100%" :height "100%" :anchor "top left")
   :stacking "overlay"
   :focusable false
   :namespace "eww-backdrop"

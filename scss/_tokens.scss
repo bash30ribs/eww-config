@@ -6,15 +6,21 @@ $accent-low: #f5b942;
 $accent-crit: #f26d6d;
 $accent-chg: #8ee5a1;
 
-// Calibrated 165Hz motion tokens (zero bounce on dismissal, snappy spring on bloom)
-$motion-enter: 165ms cubic-bezier(0.22, 1, 0.36, 1);
-$motion-fall: 110ms cubic-bezier(0.22, 1, 0.36, 1);
-$motion-bloom: 145ms cubic-bezier(0.22, 1, 0.36, 1);
-$motion-rise: 130ms cubic-bezier(0.4, 0, 0.2, 1);
-$motion-exit: 130ms cubic-bezier(0.4, 0, 0.2, 1);
-$motion-content-enter: 85ms cubic-bezier(0.22, 1, 0.36, 1);
-$motion-content-exit: 55ms cubic-bezier(0.4, 0, 0.2, 1);
-$motion-interaction: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+// Motion tokens. Launcher waterfall: the pill falls with gravity
+// (accelerating), blooms open with a slight spring overshoot, and rises
+// back on a monotonic smooth ease — a spring on dismissal would read as
+// the UI arguing with the user. Content follows the shape, never leads.
+$motion-enter: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+$motion-fall: 170ms cubic-bezier(0.55, 0, 1, 0.45);
+$motion-bloom: 320ms cubic-bezier(0.32, 1.15, 0.45, 1);
+$motion-rise: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-exit-fall: 300ms cubic-bezier(0.55, 0, 1, 0.45);
+$motion-land: 280ms cubic-bezier(0.34, 1.25, 0.64, 1);
+$motion-exit: 190ms cubic-bezier(0.4, 0, 0.2, 1);
+$motion-exit-shell: $motion-rise;
+$motion-content-enter: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+$motion-content-exit: 90ms cubic-bezier(0.4, 0, 0.2, 1);
+$motion-interaction: 140ms cubic-bezier(0.22, 1, 0.36, 1);
 
 * {
   all: unset;

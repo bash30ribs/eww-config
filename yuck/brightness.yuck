@@ -32,9 +32,11 @@
           (box)
           (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2 :halign "end"
             (button :class {brightness.hz <= brightness.min_hz + 2 ? "seg-btn active" : "seg-btn"}
+              :timeout "2s"
               :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.min_hz}"
               "${brightness.min_hz} Hz")
             (button :class {brightness.hz >= brightness.max_hz - 2 ? "seg-btn active" : "seg-btn"}
+              :timeout "2s"
               :onclick "~/.config/eww/scripts/brightness.sh set-hz ${brightness.max_hz}"
               "${brightness.max_hz} Hz")))))))
 

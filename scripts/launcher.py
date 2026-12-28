@@ -651,12 +651,13 @@ def exec_item(item_id):
     subprocess.run(["hyprctl", "dispatch", 'hl.dsp.submap("reset")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     popup_sh = os.path.expanduser("~/.config/eww/scripts/popup.sh")
     osd_sh = os.path.expanduser("~/.config/eww/scripts/osd.sh")
-    # For internal Eww actions/popups or quick clipboard math, dismiss immediately
-    # so closing popup_launcher never closes the newly triggered popup or backdrop.
-    if item_id.startswith(("calc:", "win:", "cmd:")):
-        subprocess.run([popup_sh, "close-all"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        subprocess.Popen([popup_sh, "close-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Single clean fade-out (~150ms); launch once the drawer has cleared.
+    try:
+        open("/run/user/1000/eww-launching", "w").close()
+    except Exception:
+        pass
+    subprocess.Popen([popup_sh, "close-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.18)
     env = _launch_env()
 
     if item_id.startswith("calc:"):
@@ -767,6 +768,43 @@ def _clear_ready():
         pass
 
 
+KEY_MAP = {
+    "space": " ",
+    "minus": "-",
+    "underscore": "_",
+    "equal": "=",
+    "plus": "+",
+    "bracketleft": "[",
+    "bracketright": "]",
+    "braceleft": "{",
+    "braceright": "}",
+    "backslash": "\\",
+    "bar": "|",
+    "semicolon": ";",
+    "colon": ":",
+    "apostrophe": "'",
+    "quotedbl": '"',
+    "comma": ",",
+    "less": "<",
+    "period": ".",
+    "greater": ">",
+    "slash": "/",
+    "question": "?",
+    "grave": "`",
+    "asciitilde": "~",
+    "exclam": "!",
+    "at": "@",
+    "numbersign": "#",
+    "dollar": "$",
+    "percent": "%",
+    "asciicircum": "^",
+    "ampersand": "&",
+    "asterisk": "*",
+    "parenleft": "(",
+    "parenright": ")",
+}
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "open"
     if cmd == "open":
@@ -814,6 +852,16 @@ def main():
     elif cmd == "type":
         _clear_ready()
         ch = sys.argv[2] if len(sys.argv) > 2 else ""
+        q = read_file_str(QUERY_FILE, "") + ch
+        with open(QUERY_FILE, "w", encoding="utf-8") as f:
+            f.write(q)
+        push(None, q, update_query=True, sel=0)
+    elif cmd == "type-key":
+        _clear_ready()
+        key = sys.argv[2] if len(sys.argv) > 2 else ""
+        ch = KEY_MAP.get(key, key if len(key) == 1 else "")
+        if not ch:
+            return
         q = read_file_str(QUERY_FILE, "") + ch
         with open(QUERY_FILE, "w", encoding="utf-8") as f:
             f.write(q)

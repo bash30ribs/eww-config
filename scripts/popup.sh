@@ -19,10 +19,11 @@ LAUNCHER_ANIM_TOKEN="$STATE_DIR/eww-launcher-anim-token"
 LAUNCHER_ANIM_PID="$STATE_DIR/eww-launcher-anim-pid"
 LAUNCHER_STATE_FILE="$STATE_DIR/eww-launcher-state"
 MEDIA_HOVER_TOKEN="$STATE_DIR/eww-media-hover-token"
+MEDIA_OPEN_BY_HOVER="$STATE_DIR/eww-media-hover-opened"
 MEDIA_DISMISS_AT="$STATE_DIR/eww-media-dismiss-at"
-MEDIA_HOVER_OPEN_MS=80
-MEDIA_HOVER_CLOSE_SEC=1.3
-MEDIA_DISMISS_COOLDOWN_MS=400
+MEDIA_HOVER_OPEN_SEC=0.22
+MEDIA_HOVER_CLOSE_SEC=0.45
+MEDIA_DISMISS_COOLDOWN_MS=500
 CLIP_STEP_TICKS="${CLIP_STEP_TICKS:-4}"
 CLIP_RESET_MS="${CLIP_RESET_MS:-420}"
 CLIP_COOLDOWN_MS="${CLIP_COOLDOWN_MS:-750}"
@@ -93,20 +94,13 @@ run_fold_cascade() {
   echo "$tok" > "$FOLD_TOKEN"
   (
     exec 8>&-
-    _alive() { [[ -r "$FOLD_TOKEN" && "$(< "$FOLD_TOKEN")" == "$tok" ]]; }
-    # Paint frame 0 collapsed flush under the origin pill, then unroll top-down smoothly
-    sleep 0.010
-    _alive || exit 0
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || exit 0
-    sleep 0.018
-    _alive || exit 0
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=2 >/dev/null 2>&1 || exit 0
-    sleep 0.018
-    _alive || exit 0
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=3 >/dev/null 2>&1 || exit 0
-    sleep 0.018
-    _alive || exit 0
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=4 >/dev/null 2>&1 || exit 0
+    # Let GTK3 paint frame 0 collapsed flush under the origin pill, then roll out
+    # in one continuous GPU-smooth sweep (zero jerky multi-step height thrashing).
+    sleep 0.012
+    if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
+      exit 0
+    fi
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=4 >/dev/null 2>&1 || exit 0
   ) </dev/null >/dev/null 2>&1 &
 }
 
@@ -127,8 +121,11 @@ close_all_now() {
   [[ -z "$active" ]] && active=$(eww_query active-windows)
   local was_launcher=0
   grep -q "^popup_launcher:" <<< "$active" && was_launcher=1
+  if [[ -e "$MEDIA_OPEN_FLAG" ]] || grep -q "^popup_media:" <<< "$active"; then
+    date +%s%3N > "$MEDIA_DISMISS_AT"
+  fi
   kill_launcher_anim
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
@@ -143,7 +140,12 @@ close_all_now() {
 }
 
 open_launcher_seq() {
-  local active="$1" tok
+  local active="$1" tok interrupted=0
+  # Alt+Space during the exit fall: reopen from wherever the shell
+  # currently is instead of snapping back to the notch first.
+  if [[ -r "$LAUNCHER_STATE_FILE" && "$(< "$LAUNCHER_STATE_FILE")" == "closing" ]]; then
+    interrupted=1
+  fi
   kill_launcher_anim
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
@@ -152,11 +154,21 @@ open_launcher_seq() {
   : > "$LAUNCHER_OPEN_FLAG"
   close_from_snapshot "$active" "popup_launcher" 0 1
   clear_open_flags
+  # Always refresh the app list on open. The ready flag survives an Eww
+  # reload while launcher_data resets to empty, which left the drawer
+  # with no app names until the user typed. Refreshing in the background
+  # also keeps the frequent-apps order current; it lands before the
+  # content fade at 160ms and does not block the morph.
   printf 'apps' > "$STATE_DIR/eww-launcher-mode"
   : > "$STATE_DIR/eww-launcher-query"
-  eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
+  if (( interrupted )); then
+    eww_cmd update launcher_content=false launcher_active=true active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
+  else
+    eww_cmd update launcher_content=false launcher_stage=0 active_popup="launcher" popup_revealed="" popup_fold=0 launcher_mode="apps" launcher_query=""
+  fi
   ( exec 8>&-; "$HOME/.config/eww/scripts/launcher.py" open-bg ) </dev/null >/dev/null 2>&1 &
-  # Step 0: map backdrop & popup_launcher at y=0 OVER the still-visible top notch (zero blank gap!)
+  # Map the backdrop and launcher over the notch before hiding the notch,
+  # so the handoff has no blank frame.
   if grep -q "^popup_backdrop:" <<< "$active"; then
     if ! grep -q "^popup_launcher:" <<< "$active"; then
       eww_cmd open popup_launcher
@@ -172,13 +184,25 @@ open_launcher_seq() {
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.008
-    _check || exit 0
-    eww_cmd update launcher_active=true launcher_stage=1
-    sleep 0.036
+    # Waterfall entrance:
+    #   12ms  stage 1: pill detaches and falls, accelerating (190ms)
+    #  138ms  stage 2: bloom begins before the fall lands, so the
+    #          droplet pours open into the drawer (320ms spring)
+    #  288ms  content fades in once the shape is nearly there;
+    #          the vessel leads, the content follows
+    if (( interrupted )); then
+      # Grow straight back into the drawer from the falling position.
+      _check || exit 0
+      eww_cmd update launcher_stage=2
+    else
+      sleep 0.012
+      _check || exit 0
+      eww_cmd update launcher_active=true launcher_stage=1
+      sleep 0.126
+    fi
     _check || exit 0
     eww_cmd update launcher_stage=2
-    sleep 0.095
+    sleep 0.150
     _check || exit 0
     echo "open" > "$LAUNCHER_STATE_FILE"
     eww_cmd update launcher_content=true
@@ -187,30 +211,63 @@ open_launcher_seq() {
 }
 
 retract_launcher_async() {
-  local tok fast="${1:-0}"
+  local tok
   kill_launcher_anim
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$LAUNCHER_ANIM_TOKEN"
   echo "closing" > "$LAUNCHER_STATE_FILE"
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
   leave_launcher_submap
-  eww_cmd update launcher_content=false active_popup=""
-  if (( fast == 1 )); then
-    rm -f "$LAUNCHER_ANIM_TOKEN" "$LAUNCHER_ANIM_PID" "$LAUNCHER_STATE_FILE"
-    eww_cmd update launcher_stage=0 launcher_active=false
-    eww_cmd close popup_launcher popup_backdrop
+  # Loop exit timeline:
+  #    0ms  content fades while the drawer keeps its full shape
+  #   32ms  stage 3: freeze shell height for one invisible frame
+  #   48ms  stage 4: collapse into a droplet and fall, accelerating
+  #          off the bottom of the screen (380ms)
+  #  428ms  stage 5: reposition above the screen, invisible frame
+  #  444ms  stage 0: land smoothly into the notch (240ms), clock
+  #          materialising as it settles
+  #  660ms  restore the real notch beneath the landed pill
+  #  690ms  unmap the launcher and backdrop
+  if [[ -e /run/user/1000/eww-launching ]]; then
+    rm -f /run/user/1000/eww-launching
+    # Single clean fade-out so the drawer gets out of the way before
+    # Hyprland plays the launched app's open animation.
+    eww_cmd update active_popup="" launcher_stage=6 launcher_active=false
+    (
+      exec 8>&-
+      _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
+      sleep 0.17
+      _check || exit 0
+      force_lock
+      if _check; then
+        rm -f "$LAUNCHER_ANIM_TOKEN" "$LAUNCHER_ANIM_PID" "$LAUNCHER_STATE_FILE"
+        eww_cmd close popup_launcher popup_backdrop
+        eww_cmd update launcher_content=false launcher_stage=0
+      fi
+    ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$LAUNCHER_ANIM_PID"
     return
   fi
+  eww_cmd update launcher_content=false active_popup=""
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.052
+    sleep 0.032
+    _check || exit 0
+    eww_cmd update launcher_stage=3
+    sleep 0.120
+    _check || exit 0
+    eww_cmd update launcher_stage=4
+    sleep 0.300
+    _check || exit 0
+    eww_cmd update launcher_stage=5
+    sleep 0.016
     _check || exit 0
     eww_cmd update launcher_stage=0
-    sleep 0.125
+    sleep 0.256
     _check || exit 0
     eww_cmd update launcher_active=false
-    sleep 0.015
+    sleep 0.030
     _check || exit 0
     force_lock
     if _check; then
@@ -227,12 +284,15 @@ retract_launcher_async() {
 retract_and_close_async() {
   local tok="$$:$(date +%s%N)"
   echo "$tok" > "$RETRACT_TOKEN"
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER"
+  if [[ -e "$MEDIA_OPEN_FLAG" ]]; then
+    date +%s%3N > "$MEDIA_DISMISS_AT"
+  fi
   leave_launcher_submap
   eww_cmd update popup_fold=0 popup_revealed=""
   (
     exec 8>&-
-    sleep 0.195
+    sleep 0.16
     if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
       force_lock
       if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
@@ -310,7 +370,7 @@ except Exception:
 PY
   )
   # If clicked on/near the top bar, anchor directly beneath the clicked button.
-  # For centered overlays (launcher/clipboard/snip) or hotkey launches, center cleanly.
+  # For centered overlays (launcher/clipboard/snip/keybinds) or hotkey launches, center cleanly.
   if [[ "$name" != "launcher" && "$name" != "clipboard" && "$name" != "snip" && "$name" != "keybinds" ]] && (( cy <= 56 )); then
     pos_x=$(( cx - w / 2 ))
   else
@@ -376,7 +436,10 @@ open_target_fast() {
     return
   fi
   local pos origin_x
-  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN"
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$MEDIA_HOVER_TOKEN"
+  if [[ "$name" != "media" ]]; then
+    rm -f "$MEDIA_OPEN_BY_HOVER"
+  fi
   if [[ "$name" != "launcher" ]]; then
     leave_launcher_submap
   fi
@@ -398,7 +461,7 @@ open_target_fast() {
     run_fold_cascade "$name"
   fi
   ( exec 8>&-; refresh_popup "$name" ) </dev/null >/dev/null 2>&1 &
-  # Launcher, Snipping HUD, & Keybind Cheatsheet stay open until acted on or dismissed
+  # Launcher, Snipping HUD & Keybinds HUD stay open until acted on, Esc, or backdrop clicked
   if [[ "$name" != "launcher" && "$name" != "snip" && "$name" != "keybinds" ]]; then
     schedule_popup_close
   else
@@ -439,7 +502,8 @@ case "$cmd" in
     schedule_popup_close
     ;;
   media-hover-enter)
-    # Match NowBarPill.qml: 80ms hover-open debounce + 400ms dismiss cooldown
+    # Debounce hover preview so brushing past the bar doesn't flash the popup,
+    # and ignore re-triggers right after closing.
     now_ms=$(date +%s%3N)
     if [[ -r "$MEDIA_DISMISS_AT" ]]; then
       last_d=$(< "$MEDIA_DISMISS_AT" || echo 0)
@@ -449,31 +513,36 @@ case "$cmd" in
     fi
     tok="$$:$(date +%s%N)"
     echo "$tok" > "$MEDIA_HOVER_TOKEN"
+    rm -f "$POPUP_TOKEN"
     (
       exec 8>&-
-      sleep 0.08
+      sleep "$MEDIA_HOVER_OPEN_SEC"
       with_lock
-      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" ]]; then
+      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" && -e "$BAR_HOVERED" ]]; then
         active=$(eww_query active-windows)
         if ! grep -q "^popup_media:" <<< "$active"; then
+          echo 1 > "$MEDIA_OPEN_BY_HOVER"
           open_target_fast "$active" "media" "popup_media"
+          rm -f "$POPUP_TOKEN"
         fi
       fi
     ) </dev/null >/dev/null 2>&1 &
     ;;
   media-hover-leave)
-    # Match NowBarPill.qml: 1.3s hover-close timer when leaving pill
+    # Cancel any pending hover-open immediately; close preview after brief grace
+    # so the pointer can glide smoothly down into popup_media without closing it.
     tok="$$:$(date +%s%N)"
     echo "$tok" > "$MEDIA_HOVER_TOKEN"
     (
       exec 8>&-
       sleep "$MEDIA_HOVER_CLOSE_SEC"
       with_lock
-      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
+      if [[ -r "$MEDIA_HOVER_TOKEN" && "$(< "$MEDIA_HOVER_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" && -e "$MEDIA_OPEN_BY_HOVER" ]]; then
         active=$(eww_query active-windows)
         if grep -q "^popup_media:" <<< "$active"; then
-          rm -f "$POPUP_TOKEN"
-          close_all_now "$active"
+          date +%s%3N > "$MEDIA_DISMISS_AT"
+          rm -f "$POPUP_TOKEN" "$MEDIA_OPEN_BY_HOVER"
+          retract_and_close_async
         fi
       fi
     ) </dev/null >/dev/null 2>&1 &
@@ -496,9 +565,25 @@ case "$cmd" in
       fi
       exit 0
     fi
+    if [[ "$name" == "media" ]]; then
+      # Cancel any queued hover-open timer so click always wins cleanly.
+      rm -f "$MEDIA_HOVER_TOKEN"
+      if grep -q "^popup_media:" <<< "$active"; then
+        if [[ -e "$MEDIA_OPEN_BY_HOVER" ]]; then
+          # Clicking a hover-previewed popup pins it open instead of closing it.
+          rm -f "$MEDIA_OPEN_BY_HOVER" "$POPUP_TOKEN"
+          exit 0
+        fi
+        date +%s%3N > "$MEDIA_DISMISS_AT"
+        retract_and_close_async
+        exit 0
+      fi
+      rm -f "$MEDIA_OPEN_BY_HOVER"
+      open_target_fast "$active" "media" "popup_media"
+      exit 0
+    fi
     if grep -q "^${target}:" <<< "$active"; then
       rm -f "$MEDIA_HOVER_TOKEN"
-      [[ "$name" == "media" ]] && date +%s%3N > "$MEDIA_DISMISS_AT"
       retract_and_close_async
       exit 0
     fi

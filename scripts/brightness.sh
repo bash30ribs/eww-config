@@ -26,7 +26,7 @@ get_state() {
   pct=$(get_pct)
   mon_json=$(hyprctl monitors -j 2>/dev/null || echo "[]")
   jq -cn --argjson pct "$pct" --argjson mons "$mon_json" '
-    ($mons[0] // {}) as $m
+    ($mons | map(select(.focused))[0] // $mons[0] // {}) as $m
     | ($m.availableModes // [] | map(capture("@(?<hz>[0-9]+)\\.")?.hz | tonumber?) | unique | sort) as $rates
     | {
         pct: $pct,
@@ -40,26 +40,65 @@ get_state() {
   '
 }
 
+apply_hz() {
+  local next="$1"
+  local mon_info mon w h sc
+  mon_info=$(hyprctl monitors -j 2>/dev/null | jq -r '(map(select(.focused))[0] // .[0] // {}) | "\(.name // "eDP-1") \(.width // 1920) \(.height // 1200) \(.scale // 1)"')
+  read -r mon w h sc <<< "$mon_info"
+  hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
+
+  # Wait for Hyprland/DRM to commit the new mode before publishing state.
+  local st cur_hz
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    st=$(get_state)
+    cur_hz=$(jq -r '.hz' <<< "$st")
+    if (( cur_hz >= next - 2 && cur_hz <= next + 2 )); then
+      break
+    fi
+    sleep 0.08
+  done
+  "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${cur_hz} Hz" -1 >/dev/null 2>&1 &
+  eww_cmd update brightness="$st"
+}
+
 cmd="${1:-get}"
 case "$cmd" in
   get) get_state ;;
   listen)
-    get_state
+    last_state=$(get_state)
+    echo "$last_state"
     if command -v udevadm >/dev/null 2>&1; then
       exec 3< <(exec udevadm monitor --udev --subsystem-match=backlight 2>/dev/null)
       MON_PID=$!
       trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
-      while read -r line <&3; do
-        case "$line" in
-          UDEV*backlight*)
-            get_state
-            ;;
-        esac
+      while true; do
+        if read -t 2 -r line <&3; then
+          case "$line" in
+            UDEV*backlight*)
+              new_state=$(get_state)
+              if [[ "$new_state" != "$last_state" ]]; then
+                last_state="$new_state"
+                echo "$last_state"
+              fi
+              ;;
+          esac
+        else
+          # Periodically catch external refresh rate/mode changes (e.g. hyprctl / nwg-displays).
+          new_state=$(get_state)
+          if [[ "$new_state" != "$last_state" ]]; then
+            last_state="$new_state"
+            echo "$last_state"
+          fi
+        fi
       done
     else
       while true; do
-        sleep 3
-        get_state
+        sleep 2
+        new_state=$(get_state)
+        if [[ "$new_state" != "$last_state" ]]; then
+          last_state="$new_state"
+          echo "$last_state"
+        fi
       done
     fi
     ;;
@@ -94,30 +133,19 @@ case "$cmd" in
     ;;
   set-hz)
     next="${2:-60}"
-    st=$(get_state)
-    mon=$(echo "$st" | jq -r '.name')
-    w=$(hyprctl monitors -j | jq -r '.[0].width // 1920')
-    h=$(hyprctl monitors -j | jq -r '.[0].height // 1200')
-    sc=$(hyprctl monitors -j | jq -r '.[0].scale // 1')
-    hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
-    "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
-    eww_cmd update brightness="$(get_state)"
+    apply_hz "$next"
     ;;
   toggle-hz)
     st=$(get_state)
-    hz=$(echo "$st" | jq -r '.hz')
-    min_hz=$(echo "$st" | jq -r '.min_hz')
-    max_hz=$(echo "$st" | jq -r '.max_hz')
-    mon=$(echo "$st" | jq -r '.name')
+    hz=$(jq -r '.hz' <<< "$st")
+    min_hz=$(jq -r '.min_hz' <<< "$st")
+    max_hz=$(jq -r '.max_hz' <<< "$st")
     if [[ "$max_hz" -gt "$min_hz" ]]; then
       next="$max_hz"
       (( hz >= max_hz - 2 )) && next="$min_hz"
-      w=$(hyprctl monitors -j | jq -r '.[0].width // 1920')
-      h=$(hyprctl monitors -j | jq -r '.[0].height // 1200')
-      sc=$(hyprctl monitors -j | jq -r '.[0].scale // 1')
-      hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"${w}x${h}@${next}\", position = \"0x0\", scale = $sc })" >/dev/null 2>&1 || true
-      "$HOME/.config/eww/scripts/osd.sh" show "󰍹" "${next} Hz" -1 >/dev/null 2>&1 &
+      apply_hz "$next"
+    else
+      eww_cmd update brightness="$st"
     fi
-    eww_cmd update brightness="$(get_state)"
     ;;
 esac

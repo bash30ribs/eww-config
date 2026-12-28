@@ -175,7 +175,6 @@
   font-size: 14px;
   color: $fg-primary;
   background-color: $bg-surface;
-  transition: background-color 120ms ease, color 120ms ease;
 
   &:hover {
     background-color: $bg-surface-hover;
@@ -906,87 +905,206 @@
   background-color: transparent;
 }
 
-.launcher-drop-spacer {
-  min-height: 104px;
-  background-color: transparent;
-}
-
 .popup-card.launcher-card {
+  // Final morph target: the notch body itself (79x36 in a 620px window;
+  // measured from the live eww-bar layer: 107px wide including 14px ears),
+  // with no visible border. Landing on a larger outlined box and then
+  // swapping to the smaller time pill was the visible end-of-close snap.
   background-color: $bg-notch;
   min-height: 34px;
-  padding: 0px 10px;
+  padding: 0px;
   margin-top: 0px;
-  margin-left: 242px;
-  margin-right: 242px;
+  margin-left: 271px;
+  margin-right: 270px;
   margin-bottom: 0px;
   border-top-left-radius: 0px;
   border-top-right-radius: 0px;
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-top-color: transparent;
-  transition: margin-left $motion-rise,
-              margin-right $motion-rise,
-              margin-bottom $motion-rise,
-              padding $motion-rise,
-              border-radius $motion-rise,
-              border-top-color 95ms ease,
-              background-color $motion-rise;
+  border: 1px solid transparent;
+  // Closing is one morph: every geometry property shares the revealers'
+  // duration and ease-out-cubic curve. Content is hidden first.
+  transition: margin-top $motion-land,
+              margin-left $motion-land,
+              margin-right $motion-land,
+              margin-bottom $motion-land,
+              min-height $motion-land,
+              padding $motion-land,
+              border-radius $motion-land,
+              border-color $motion-land,
+              background-color $motion-land;
 
-  &.style-island:not(.drop):not(.open) {
+  &.style-island:not(.drop):not(.open):not(.closing-fall):not(.closing-above) {
     margin-top: 5px;
+    margin-left: 273px;
+    margin-right: 273px;
     min-height: 28px;
     border-radius: 999px;
     border-color: $hairline;
   }
 
-  &.style-compact:not(.drop):not(.open) {
+  &.style-compact:not(.drop):not(.open):not(.closing-fall):not(.closing-above) {
+    margin-left: 277px;
+    margin-right: 277px;
     min-height: 28px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
   }
 
+  // Falling: the pill detaches from the notch, stretches vertically
+  // and squeezes horizontally like a droplet, accelerating downward.
   &.drop {
-    margin-top: 0px;
-    margin-left: 236px;
-    margin-right: 236px;
-    margin-bottom: 8px;
-    min-height: 36px;
-    padding: 2px 12px;
-    border-radius: 18px;
-    border-color: rgba(255, 255, 255, 0.14);
-    transition: margin-left $motion-fall,
+    margin-top: 104px;
+    margin-left: 271px;
+    margin-right: 270px;
+    margin-bottom: 0px;
+    min-height: 50px;
+    padding: 0px;
+    border-radius: 25px;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: $bg-notch;
+    transition: margin-top $motion-fall,
+                margin-left $motion-fall,
                 margin-right $motion-fall,
                 margin-bottom $motion-fall,
+                min-height $motion-fall,
                 padding $motion-fall,
                 border-radius $motion-fall,
-                border-color $motion-fall;
+                border-color $motion-fall,
+                background-color $motion-fall;
   }
 
+  // Bloom: expansion begins before the fall finishes, so the droplet
+  // pours open into the drawer in one continuous gesture.
   &.open {
-    margin-top: 0px;
+    margin-top: 104px;
     margin-left: 30px;
     margin-right: 30px;
     margin-bottom: 14px;
-    min-height: 36px;
+    min-height: 420px;
     padding: 14px;
     border-radius: 14px;
     background-color: $bg-popup;
     border-color: $hairline;
     border-top-color: rgba(255, 255, 255, 0.28);
-    transition: margin-left $motion-bloom,
+    opacity: 1.0;
+    transition: margin-top $motion-bloom,
+                margin-left $motion-bloom,
                 margin-right $motion-bloom,
                 margin-bottom $motion-bloom,
+                min-height $motion-bloom,
                 padding $motion-bloom,
                 border-radius $motion-bloom,
-                border-top-color 110ms ease,
-                background-color $motion-bloom;
+                border-color $motion-bloom,
+                background-color $motion-bloom,
+                opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    // One-frame height freeze before the content leaves layout. The
+    // value matches the open drawer's natural height, so nothing moves.
+    &.closing-prep {
+      min-height: 420px;
+      margin-top: 94px;
+      transition: margin-top 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    // Single clean exit when launching an app/command so the drawer
+    // fades out cleanly before the app's own window animation plays.
+    &.launch-exit {
+      opacity: 0.0;
+      margin-top: 94px;
+      transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1),
+                  margin-top 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+
+  // Exit fall: the drawer collapses back into a droplet and keeps
+  // falling, accelerating off the bottom of the screen. The launcher
+  // window is full-height so the fall is never clipped mid-screen.
+  &.closing-fall {
+    margin-top: 1250px;
+    margin-left: 271px;
+    margin-right: 270px;
+    margin-bottom: 0px;
+    min-height: 50px;
+    padding: 0px;
+    border-radius: 25px;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: $bg-notch;
+    transition: margin-top $motion-exit-fall,
+                margin-left $motion-exit-fall,
+                margin-right $motion-exit-fall,
+                margin-bottom $motion-exit-fall,
+                min-height $motion-exit-fall,
+                padding $motion-exit-fall,
+                border-radius $motion-exit-fall,
+                border-color $motion-exit-fall,
+                background-color $motion-exit-fall;
+  }
+
+  // Launch exit styles live under &.open.launch-exit above.
+
+  // Repositioned above the screen in one invisible frame, already at
+  // notch geometry. Stage 0 then lands it smoothly into place.
+  &.closing-above {
+    margin-top: -56px;
+    margin-left: 271px;
+    margin-right: 270px;
+    margin-bottom: 0px;
+    min-height: 34px;
+    padding: 0px;
+    border-radius: 0px 0px 16px 16px;
+    border-color: transparent;
+    background-color: $bg-notch;
+    transition: none;
   }
 }
 
-.launcher-body {
-  padding-top: 10px;
+// Clock carried by the morphing shell. Negative bottom margin keeps it
+// out of the drawer's layout height; it only becomes visible once the
+// shell has nearly reached notch size during closing.
+.launcher-notch-time {
+  color: $fg-muted;
+  font-size: 13px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+  opacity: 0.0;
+  margin-top: 9px;
+  margin-bottom: -27px;
+  transition: opacity 70ms ease, color 70ms ease;
 }
+
+// The clock materialises with the shell rather than popping in at the
+// end: it starts as the morph is settling, brightens from muted to
+// primary, and crossfades into the real notch clock at handoff.
+// No fade on landing: the clock is already fully present inside the
+// pill while it is still above the screen, so the top edge reveals it
+// progressively — half the notch, half the time, then more, then all.
+// The same holds while falling open: the time rides the droplet down
+// and only dissolves as the drawer blooms.
+.popup-card.launcher-card.notch .launcher-notch-time,
+.popup-card.launcher-card.drop .launcher-notch-time {
+  opacity: 1.0;
+  color: $fg-primary;
+  transition: none;
+}
+
+// Island/compact pills are 30px tall, so the clock sits 3px higher.
+.popup-card.launcher-card.style-island .launcher-notch-time,
+.popup-card.launcher-card.style-compact .launcher-notch-time {
+  margin-top: 6px;
+  margin-bottom: -24px;
+}
+
+@keyframes land-squash {
+  0% { min-height: 34px; }
+  45% { min-height: 29px; }
+  100% { min-height: 34px; }
+}
+
+.popup-card.launcher-card.notch {
+  animation: land-squash 200ms cubic-bezier(0.22, 1, 0.36, 1) 190ms;
+}
+
 
 .launcher-fade {
   opacity: 0.0;
@@ -1001,44 +1119,61 @@
 .launcher-search-row {
   opacity: 0.0;
   background-color: $bg-surface;
-  border: 0px solid rgba(255, 255, 255, 0.24);
+  // Keep the border width constant; only its colour changes. Changing the
+  // width mid-animation causes a visible one-pixel layout step.
+  border: 1px solid transparent;
   border-radius: 12px;
   padding: 0px 4px;
   min-height: 0px;
-  transition: opacity $motion-content-exit;
+  transition: opacity $motion-content-exit,
+              min-height $motion-exit-shell,
+              padding $motion-exit-shell,
+              border-color $motion-exit-shell;
 
   &.visible {
     opacity: 1.0;
-    transition: opacity $motion-content-enter;
+    transition: opacity $motion-content-enter,
+                min-height $motion-enter,
+                padding $motion-enter,
+                border-color $motion-enter;
   }
 }
 
 .popup-card.launcher-card.open .launcher-search-row {
-  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
   padding: 0px 14px;
   min-height: 38px;
+  transition: opacity $motion-content-exit,
+              min-height $motion-enter,
+              padding $motion-enter,
+              border-color $motion-enter;
+
+  &.visible {
+    transition: opacity $motion-content-enter,
+                min-height $motion-enter,
+                padding $motion-enter,
+                border-color $motion-enter;
+  }
 }
 
 .launcher-input {
   background-color: transparent;
   color: transparent;
   caret-color: transparent;
-  font-size: 10px;
+  // Final size from the first frame. Animating font-size forces text
+  // relayout and makes the search field appear to jump.
+  font-size: 14px;
   font-weight: 500;
   min-width: 0px;
   min-height: 0px;
   padding: 0px 2px;
-  transition: color 55ms ease;
+  transition: color $motion-interaction,
+              caret-color $motion-interaction;
 
   &.visible {
     color: $fg-primary;
     caret-color: $fg-primary;
   }
-}
-
-.popup-card.launcher-card.open .launcher-input {
-  font-size: 14px;
-  padding: 0px 2px;
 }
 
 .launcher-results-stage {

@@ -23,6 +23,7 @@
           (box :orientation "h" :space-evenly false :spacing 4 :visible {media.multi_player}
             (for p in {media.players}
               (button :class {p.active ? "pill-btn active" : "pill-btn"}
+                :timeout "2s"
                 :onclick "~/.config/eww/scripts/media.sh switch-player '${p.inst}'"
                 (label :text "${p.glyph} ${p.label}"))))))
 
@@ -40,12 +41,12 @@
       ;; Fold 3: Playback Controls
       (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
         (box :class "fold-band" :orientation "h" :space-evenly false :spacing 14 :halign "center" :valign "center" :style "padding-top: 12px;"
-          (button :class "media-btn" :tooltip "Previous"
+          (button :class "media-btn" :tooltip "Previous" :timeout "2s"
             :onclick "~/.config/eww/scripts/media.sh prev" "󰒮")
-          (button :class "media-play-btn" :tooltip {media.playing ? "Pause" : "Play"}
+          (button :class "media-play-btn" :tooltip {media.playing ? "Pause" : "Play"} :timeout "2s"
             :onclick "~/.config/eww/scripts/media.sh toggle"
             {media.playing ? "󰏤" : "󰐊"})
-          (button :class "media-btn" :tooltip "Next"
+          (button :class "media-btn" :tooltip "Next" :timeout "2s"
             :onclick "~/.config/eww/scripts/media.sh next" "󰒭"))))))
 
 (defwindow popup_media
