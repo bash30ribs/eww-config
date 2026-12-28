@@ -19,7 +19,8 @@ keep these behaviours and note the change here. Thanks!
 
 Update:
 - Power Menu (`Session`, `Themes`, `Wallpapers` in `yuck/powermenu.yuck` /
-  `scss/_powermenu.scss` / `scripts/popup.sh`) now uses the matching
-  notch-to-droplet waterfall drop, spring bloom, interruptible exit fall,
-  half-notch re-entry, and quick `launch-exit` fade on selection while
-  preserving all existing launcher timings and tokens unchanged.
+  `scss/_powermenu.scss` / `scripts/popup.sh`) detaches from the top notch,
+  drops smoothly down to the bottom-center dock (`28px` above bottom edge)
+  where it springs open, and on close OR item selection squeezes back into
+  a droplet and rises straight UP into the top notch while preserving all
+  existing launcher timings and tokens unchanged.

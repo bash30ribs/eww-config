@@ -420,8 +420,6 @@ case "$cmd" in
     ;;
   apply-theme)
     name="${2:-}"
-    : > "$PM_LAUNCHING_FLAG"
-    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     if [[ -n "$name" ]]; then
       rm -f "$PM_THEMES_VIS" "$PM_WPS_VIS"
       if command -v qdeck-theme-switch >/dev/null 2>&1; then
@@ -431,11 +429,10 @@ case "$cmd" in
       fi
       ( sleep 0.6; "$0" warm >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &
     fi
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     ;;
   apply-wallpaper)
     path="${2:-}"
-    : > "$PM_LAUNCHING_FLAG"
-    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     if [[ -n "$path" && -f "$path" ]]; then
       rm -f "$PM_WPS_VIS"
       if command -v awww >/dev/null 2>&1; then
@@ -456,24 +453,21 @@ case "$cmd" in
       fi
       ( sleep 0.35; "$0" warm >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &
     fi
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     ;;
   lock)
-    : > "$PM_LAUNCHING_FLAG"
     "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
-    (loginctl lock-session || hyprlock || swaylock) >/dev/null 2>&1 &
+    ( sleep 0.32; loginctl lock-session || hyprlock || swaylock ) >/dev/null 2>&1 &
     ;;
   logout)
-    : > "$PM_LAUNCHING_FLAG"
     "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     (hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit || loginctl terminate-user "$USER") >/dev/null 2>&1 &
     ;;
   reboot)
-    : > "$PM_LAUNCHING_FLAG"
     "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     systemctl reboot >/dev/null 2>&1 &
     ;;
   poweroff)
-    : > "$PM_LAUNCHING_FLAG"
     "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     systemctl poweroff >/dev/null 2>&1 &
     ;;

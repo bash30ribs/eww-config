@@ -359,16 +359,17 @@ open_pm_seq() {
     _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
     if (( interrupted )); then
       _check || exit 0
-      eww_cmd update pm_stage=2
+      eww_cmd update pm_stage=1
+      sleep 0.145
     else
       sleep 0.012
       _check || exit 0
       eww_cmd update pm_active=true pm_stage=1
-      sleep 0.126
+      sleep 0.175
     fi
     _check || exit 0
     eww_cmd update pm_stage=2
-    sleep 0.150
+    sleep 0.155
     _check || exit 0
     echo "open" > "$PM_STATE_FILE"
     eww_cmd update pm_content=true
@@ -382,45 +383,23 @@ retract_pm_async() {
   tok="$$:$(date +%s%N)"
   echo "$tok" > "$PM_ANIM_TOKEN"
   echo "closing" > "$PM_STATE_FILE"
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG" "$PM_LAUNCHING_FLAG"
   leave_launcher_submap
-  if [[ -e "$PM_LAUNCHING_FLAG" ]]; then
-    rm -f "$PM_LAUNCHING_FLAG"
-    eww_cmd update active_popup="" pm_stage=6 pm_active=false
-    (
-      exec 8>&-
-      _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
-      sleep 0.17
-      _check || exit 0
-      force_lock
-      if _check; then
-        rm -f "$PM_ANIM_TOKEN" "$PM_ANIM_PID" "$PM_STATE_FILE"
-        eww_cmd close powermenu popup_backdrop
-        eww_cmd update pm_content=false pm_stage=0
-      fi
-    ) </dev/null >/dev/null 2>&1 &
-    echo $! > "$PM_ANIM_PID"
-    return
-  fi
-  eww_cmd update pm_content=false active_popup=""
+  # Upward return (both dismiss AND selection):
+  #   0ms   fade content out while dock winds down slightly (+8px prep)
+  #  95ms   stage 4: squeeze to pill and glide UP cleanly to exact top notch (310ms)
+  # 405ms   restore top_bar seamlessly behind the landed pill
+  # 435ms   unmap powermenu & backdrop
+  eww_cmd update pm_content=false active_popup="" pm_stage=3
   (
     exec 8>&-
     _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.032
-    _check || exit 0
-    eww_cmd update pm_stage=3
-    sleep 0.120
+    sleep 0.095
     _check || exit 0
     eww_cmd update pm_stage=4
-    sleep 0.300
+    sleep 0.310
     _check || exit 0
-    eww_cmd update pm_stage=5
-    sleep 0.016
-    _check || exit 0
-    eww_cmd update pm_stage=0
-    sleep 0.256
-    _check || exit 0
-    eww_cmd update pm_active=false
+    eww_cmd update pm_active=false pm_stage=0
     sleep 0.030
     _check || exit 0
     force_lock
