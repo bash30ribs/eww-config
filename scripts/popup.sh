@@ -360,16 +360,16 @@ open_pm_seq() {
     if (( interrupted )); then
       _check || exit 0
       eww_cmd update pm_stage=1
-      sleep 0.145
+      sleep 0.115
     else
-      sleep 0.012
+      sleep 0.010
       _check || exit 0
       eww_cmd update pm_active=true pm_stage=1
-      sleep 0.175
+      sleep 0.145
     fi
     _check || exit 0
     eww_cmd update pm_stage=2
-    sleep 0.155
+    sleep 0.130
     _check || exit 0
     echo "open" > "$PM_STATE_FILE"
     eww_cmd update pm_content=true
@@ -386,18 +386,18 @@ retract_pm_async() {
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG" "$PM_LAUNCHING_FLAG"
   leave_launcher_submap
   # Upward return (both dismiss AND selection):
-  #   0ms   fade content out while dock winds down slightly (+8px prep)
-  #  95ms   stage 4: squeeze to pill and glide UP cleanly to exact top notch (310ms)
-  # 405ms   restore top_bar seamlessly behind the landed pill
-  # 435ms   unmap powermenu & backdrop
+  #   0ms   fade content out over +6px dip (80ms)
+  #  80ms   stage 4: squeeze to capsule and glide UP cleanly to exact top notch (290ms)
+  # 370ms   restore top_bar seamlessly behind the landed pill
+  # 400ms   unmap powermenu & backdrop
   eww_cmd update pm_content=false active_popup="" pm_stage=3
   (
     exec 8>&-
     _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.095
+    sleep 0.080
     _check || exit 0
     eww_cmd update pm_stage=4
-    sleep 0.310
+    sleep 0.290
     _check || exit 0
     eww_cmd update pm_active=false pm_stage=0
     sleep 0.030

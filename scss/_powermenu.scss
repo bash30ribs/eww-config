@@ -1,11 +1,11 @@
-// Monochrome Obsidian Power / Themes / Wallpapers Bottom Dock + Notch Waterfall
+// Monochrome Obsidian Power / Themes / Wallpapers Bottom Dock + Smooth Bar Drop/Rise
 
 .pm-wrap {
   background-color: transparent;
 }
 
 .popup-card.pm-shell {
-  // Starts & ends at the exact 79x34 top notch clock pill (980px window centered)
+  // Starts & ends at the exact notch pill geometry centered in the 980px window
   background-color: $bg-notch;
   min-height: 34px;
   padding: 0px;
@@ -18,17 +18,17 @@
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
   border: 1px solid transparent;
-  transition: margin-top 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-right 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-bottom 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              min-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: margin-top 230ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-right 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-bottom 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              min-height 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              padding 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 210ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  &.style-island:not(.drop):not(.open) {
+  &.style-island:not(.drop):not(.open):not(.closing-rise) {
     margin-top: 5px;
     margin-left: 453px;
     margin-right: 453px;
@@ -37,7 +37,7 @@
     border-color: $hairline;
   }
 
-  &.style-compact:not(.drop):not(.open) {
+  &.style-compact:not(.drop):not(.open):not(.closing-rise) {
     margin-left: 457px;
     margin-right: 457px;
     min-height: 28px;
@@ -45,41 +45,42 @@
     border-bottom-right-radius: 14px;
   }
 
-  // Droplet detaching from the top notch and falling all the way down to bottom center
+  // Stage 1: Detaches cleanly from the top notch as a sleek horizontal capsule
+  // gliding smoothly straight into the bottom landing zone (no vertical pillar stall).
   &.drop {
-    margin-top: 1000px;
-    margin-left: 451px;
-    margin-right: 450px;
+    margin-top: 1006px;
+    margin-left: 425px;
+    margin-right: 425px;
     margin-bottom: 0px;
-    min-height: 54px;
+    min-height: 28px;
     padding: 0px;
-    border-radius: 27px;
-    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    border-color: rgba(255, 255, 255, 0.16);
     background-color: $bg-notch;
-    transition: margin-top 245ms cubic-bezier(0.38, 0, 0.25, 1),
-                margin-left 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-right 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-bottom 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                min-height 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 170ms cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 170ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: margin-top 235ms cubic-bezier(0.36, 0.12, 0.20, 1),
+                margin-left 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 165ms cubic-bezier(0.22, 1, 0.36, 1);
 
     &.tab-session {
-      margin-top: 1028px;
+      margin-top: 1090px;
     }
 
     &.tab-wallpapers {
-      margin-top: 1000px;
+      margin-top: 1075px;
     }
 
     &.tab-themes {
-      margin-top: 980px;
+      margin-top: 1065px;
     }
   }
 
-  // Spring bloom outward into the bottom-center Session / Wallpapers / Themes dock (28px above bottom)
+  // Stage 2: Capsule opens proportionally in BOTH width and height cleanly into the
+  // bottom-center dock (resting 28px above the bottom edge of the 1200px screen).
   &.open {
     margin-top: 1006px;
     margin-left: 30px;
@@ -92,15 +93,14 @@
     border-color: $hairline;
     border-top-color: rgba(255, 255, 255, 0.28);
     opacity: 1.0;
-    transition: margin-top $motion-bloom,
-                margin-left $motion-bloom,
-                margin-right $motion-bloom,
-                margin-bottom $motion-bloom,
-                min-height $motion-bloom,
-                padding $motion-bloom,
-                border-radius $motion-bloom,
-                border-color $motion-bloom,
-                background-color $motion-bloom,
+    transition: margin-top 265ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-left 275ms cubic-bezier(0.26, 1.08, 0.42, 1),
+                margin-right 275ms cubic-bezier(0.26, 1.08, 0.42, 1),
+                min-height 265ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 250ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
                 opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &.tab-session {
@@ -124,26 +124,26 @@
       min-height: 186px;
     }
 
-    // Subtle wind-up dip while inner content fades out before launching upward
+    // Subtle settle down while content fades out right before launching UP
     &.closing-prep {
-      margin-top: 1014px;
-      transition: margin-top 95ms cubic-bezier(0.4, 0, 0.2, 1);
+      margin-top: 1012px;
+      transition: margin-top 80ms cubic-bezier(0.4, 0, 0.2, 1);
 
       &.tab-session {
-        margin-top: 1042px;
+        margin-top: 1040px;
       }
 
       &.tab-wallpapers {
-        margin-top: 1014px;
+        margin-top: 1012px;
       }
 
       &.tab-themes {
-        margin-top: 994px;
+        margin-top: 992px;
       }
     }
   }
 
-  // Upward return: collapses into compact pill while gliding smoothly UP into the top notch
+  // Stage 4: Squeezes cleanly back to capsule and glides straight UP into the top notch
   &.closing-rise {
     margin-top: 0px;
     margin-left: 451px;
@@ -157,15 +157,14 @@
     border-bottom-right-radius: 16px;
     border-color: transparent;
     background-color: $bg-notch;
-    transition: margin-top 310ms cubic-bezier(0.16, 1, 0.3, 1),
-                margin-left 185ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-right 185ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-bottom 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                min-height 185ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 185ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 240ms ease,
-                background-color 220ms ease;
+    transition: margin-top 290ms cubic-bezier(0.18, 1, 0.32, 1),
+                margin-left 175ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 175ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 175ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 175ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 220ms ease,
+                background-color 200ms ease;
 
     &.style-island {
       margin-top: 5px;
@@ -188,27 +187,31 @@
 }
 
 .pm-notch-time {
-  color: $fg-muted;
+  color: $fg-primary;
   font-size: 13px;
   font-weight: 500;
   font-feature-settings: "tnum";
   opacity: 0.0;
   margin-top: 9px;
   margin-bottom: -27px;
-  transition: opacity 70ms ease, color 70ms ease;
+  transition: opacity 75ms ease;
 }
 
-.popup-card.pm-shell.notch .pm-notch-time,
-.popup-card.pm-shell.drop .pm-notch-time {
+.popup-card.pm-shell.notch .pm-notch-time {
   opacity: 1.0;
-  color: $fg-primary;
   transition: none;
 }
 
+// Fade out quickly at launch so clock digits don't tumble across the whole screen
+.popup-card.pm-shell.drop .pm-notch-time {
+  opacity: 0.0;
+  transition: opacity 75ms ease;
+}
+
+// Re-materialize smoothly right as the returning pill docks back at the top bar
 .popup-card.pm-shell.closing-rise .pm-notch-time {
   opacity: 1.0;
-  color: $fg-primary;
-  transition: opacity 110ms ease 150ms, color 110ms ease 150ms;
+  transition: opacity 110ms ease 140ms;
 }
 
 .popup-card.pm-shell.style-island .pm-notch-time,
@@ -219,19 +222,32 @@
 
 .pm-fade {
   opacity: 0.0;
-  transition: opacity $motion-content-exit;
+  transition: opacity 80ms cubic-bezier(0.4, 0, 0.2, 1);
 
   &.visible {
     opacity: 1.0;
-    transition: opacity $motion-content-enter;
+    transition: opacity 165ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
+// Both hscroll & vscroll true prevent GTK3 children from clamping width OR height
+// mid-bloom, letting width & height open proportionally without a vertical pillar jump.
 .pm-clip-scroll {
-  min-height: 142px;
+  min-height: 0px;
   background-color: transparent;
-  transition: min-height $motion-bloom;
+  transition: min-height 265ms cubic-bezier(0.22, 1, 0.36, 1);
 
+  scrollbar,
+  scrollbar slider,
+  scrollbar trough {
+    background-color: transparent;
+    min-height: 0px;
+    min-width: 0px;
+    opacity: 0.0;
+  }
+}
+
+.popup-card.pm-shell.open .pm-clip-scroll {
   &.session {
     min-height: 114px;
   }
@@ -242,15 +258,6 @@
 
   &.themes {
     min-height: 164px;
-  }
-
-  scrollbar,
-  scrollbar slider,
-  scrollbar trough {
-    background-color: transparent;
-    min-height: 0px;
-    min-width: 0px;
-    opacity: 0.0;
   }
 }
 

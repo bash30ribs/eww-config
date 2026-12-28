@@ -14,9 +14,9 @@
       ;; Live clock travels inside the morphing pill during notch detach/re-entry
       (label :class "pm-notch-time" :halign "center" :valign "center" :text time_hm)
 
-      ;; Wrapped in hscroll GtkScrolledWindow so card min-widths never snap the horizontal bloom
+      ;; Wrapped in 2-axis scroll container so child sizes never clamp width OR height during bloom
       (revealer :visible {pm_stage == 2 || pm_stage == 3} :reveal {pm_stage == 2 || pm_stage == 3} :transition "none" :duration "0ms"
-        (scroll :hscroll true :vscroll false :class {pm_tab == "session" ? "pm-clip-scroll session" : (pm_tab == "themes" ? "pm-clip-scroll themes" : "pm-clip-scroll wallpapers")}
+        (scroll :hscroll true :vscroll true :vexpand true :class {pm_tab == "session" ? "pm-clip-scroll session" : (pm_tab == "themes" ? "pm-clip-scroll themes" : "pm-clip-scroll wallpapers")}
           (box :class {pm_content ? "pm-body pm-fade visible" : "pm-body pm-fade"} :orientation "v" :space-evenly false :spacing 0
             ;; Header Tabs Bar
             (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
