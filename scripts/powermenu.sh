@@ -10,6 +10,9 @@ PM_SEL_FILE="$STATE_DIR/eww-pm-sel"
 PM_OFF_FILE="$STATE_DIR/eww-pm-off"
 PM_THEMES_CACHE="$STATE_DIR/eww-pm-themes.json"
 PM_WPS_CACHE="$STATE_DIR/eww-pm-wallpapers.json"
+PM_THEMES_VIS="$STATE_DIR/eww-pm-themes-vis.json"
+PM_WPS_VIS="$STATE_DIR/eww-pm-wallpapers-vis.json"
+PM_LAUNCHING_FLAG="$STATE_DIR/eww-pm-launching"
 PM_VIEW_SIZE=5
 
 eww_cmd() {
@@ -118,11 +121,96 @@ with open(off_file, "w", encoding="utf-8") as f:
 print(f"{sel}\t{counter}\t{json.dumps(vis)}")
 PY
   ) || return
+  local new_sel new_cnt new_json rest vis_file sig_dir
   new_sel="${line%%$'\t'*}"
   rest="${line#*$'\t'}"
   new_cnt="${rest%%$'\t'*}"
   new_json="${rest#*$'\t'}"
+  if [[ "$tab" == "themes" ]]; then
+    vis_file="$PM_THEMES_VIS"
+    sig_dir="$THEMES_DIR"
+  else
+    vis_file="$PM_WPS_VIS"
+    sig_dir="$THEMES_DIR/current/backgrounds"
+  fi
+  save_vis_snapshot "$vis_file" "$sig_dir" "$new_sel" "$new_cnt" "$new_json"
   eww_cmd update pm_sel="$new_sel" pm_counter="$new_cnt" pm_items="$new_json" "$var=$new_json"
+}
+
+dir_sig() {
+  local target="$1"
+  python3 - "$THEMES_DIR" "$target" <<'PY'
+import os, sys
+themes_dir, target = sys.argv[1], sys.argv[2]
+cur = os.path.realpath(os.path.join(themes_dir, "current")) if os.path.exists(os.path.join(themes_dir, "current")) else ""
+wp = os.path.realpath(os.path.join(themes_dir, "current", "default.png")) if os.path.exists(os.path.join(themes_dir, "current", "default.png")) else ""
+try:
+    mt = int(os.stat(target).st_mtime_ns)
+except Exception:
+    mt = 0
+print(f"{cur}|{wp}|{mt}")
+PY
+}
+
+save_vis_snapshot() {
+  local vis_file="$1" sig_dir="$2" sel="$3" cnt="$4" vis="$5"
+  local sig
+  sig=$(dir_sig "$sig_dir")
+  python3 - "$vis_file" "$sig" "$sel" "$cnt" "$vis" <<'PY'
+import json, sys
+vf, sig, sel, cnt, vis = sys.argv[1:6]
+with open(vf, "w", encoding="utf-8") as f:
+    json.dump({"sig": sig, "sel": int(sel), "cnt": cnt, "vis": json.loads(vis)}, f)
+PY
+}
+
+prepare_tab_payload() {
+  local tab="$1"
+  if [[ "$tab" == "session" ]]; then
+    printf '0\t0\t\t[]\n'
+    return
+  fi
+  local vis_file="$PM_THEMES_VIS" sig_dir="$THEMES_DIR" cache="$PM_THEMES_CACHE" kind="theme"
+  if [[ "$tab" == "wallpapers" ]]; then
+    vis_file="$PM_WPS_VIS"
+    sig_dir="$THEMES_DIR/current/backgrounds"
+    cache="$PM_WPS_CACHE"
+    kind="wallpaper"
+  fi
+  local cur_sig
+  cur_sig=$(dir_sig "$sig_dir")
+  if [[ -r "$vis_file" ]]; then
+    local cached
+    if cached=$(python3 - "$vis_file" "$cur_sig" <<'PY' 2>/dev/null
+import json, os, sys
+vf, sig = sys.argv[1], sys.argv[2]
+d = json.load(open(vf, encoding="utf-8"))
+if d.get("sig") != sig:
+    sys.exit(1)
+vis = d.get("vis", [])
+for it in vis:
+    tp = it.get("thumb", "")
+    if tp and not os.path.isfile(tp):
+        sys.exit(1)
+print(f"0\t{d.get('sel', 0)}\t{d.get('cnt', '')}\t{json.dumps(vis)}")
+PY
+    ); then
+      printf '%s\n' "$cached"
+      return
+    fi
+  fi
+  local res line sel_part rest cnt_part vis_part
+  if [[ "$kind" == "theme" ]]; then
+    res="$(list_themes 2>/dev/null || echo '[]')"
+  else
+    res="$(list_wallpapers 2>/dev/null || echo '[]')"
+  fi
+  [[ -z "$res" ]] && res="[]"
+  line=$(annotate_and_save "$cache" "$res" auto "$kind")
+  sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
+  cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
+  save_vis_snapshot "$vis_file" "$sig_dir" "$sel_part" "$cnt_part" "$vis_part"
+  printf '1\t%s\t%s\t%s\n' "$sel_part" "$cnt_part" "$vis_part"
 }
 
 list_themes() {
@@ -260,6 +348,13 @@ cmd="${1:-themes}"
 case "$cmd" in
   themes) list_themes ;;
   wallpapers) list_wallpapers ;;
+  fast-prepare)
+    prepare_tab_payload "${2:-session}"
+    ;;
+  warm)
+    prepare_tab_payload themes >/dev/null 2>&1 || true
+    prepare_tab_payload wallpapers >/dev/null 2>&1 || true
+    ;;
   tab)
     tab="${2:-session}"
     case "$tab" in session|themes|wallpapers) ;; *) tab="session" ;; esac
@@ -267,20 +362,14 @@ case "$cmd" in
     if [[ "$tab" == "session" ]]; then
       echo 0 > "$PM_SEL_FILE"
       eww_cmd update pm_tab="session" pm_sel=0 pm_counter="" pm_items="[]"
-    elif [[ "$tab" == "themes" ]]; then
-      res="$(list_themes 2>/dev/null || echo '[]')"
-      [[ -z "$res" ]] && res="[]"
-      line=$(annotate_and_save "$PM_THEMES_CACHE" "$res" auto theme)
-      sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
-      cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
-      eww_cmd update pm_tab="themes" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part" pm_themes="$vis_part"
-    elif [[ "$tab" == "wallpapers" ]]; then
-      res="$(list_wallpapers 2>/dev/null || echo '[]')"
-      [[ -z "$res" ]] && res="[]"
-      line=$(annotate_and_save "$PM_WPS_CACHE" "$res" auto wallpaper)
-      sel_part="${line%%$'\t'*}"; rest="${line#*$'\t'}"
-      cnt_part="${rest%%$'\t'*}"; vis_part="${rest#*$'\t'}"
-      eww_cmd update pm_tab="wallpapers" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part" pm_wallpapers="$vis_part"
+    else
+      payload=$(prepare_tab_payload "$tab")
+      rest="${payload#*$'\t'}"
+      sel_part="${rest%%$'\t'*}"; rest2="${rest#*$'\t'}"
+      cnt_part="${rest2%%$'\t'*}"; vis_part="${rest2#*$'\t'}"
+      var="pm_themes"
+      [[ "$tab" == "wallpapers" ]] && var="pm_wallpapers"
+      eww_cmd update pm_tab="$tab" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part" "$var=$vis_part"
     fi
     ;;
   apply-item)
@@ -331,18 +420,24 @@ case "$cmd" in
     ;;
   apply-theme)
     name="${2:-}"
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     if [[ -n "$name" ]]; then
+      rm -f "$PM_THEMES_VIS" "$PM_WPS_VIS"
       if command -v qdeck-theme-switch >/dev/null 2>&1; then
         setsid -f qdeck-theme-switch switch "$name" >/dev/null 2>&1 </dev/null
       elif command -v theme-switch >/dev/null 2>&1; then
         setsid -f theme-switch "$name" >/dev/null 2>&1 </dev/null
       fi
+      ( sleep 0.6; "$0" warm >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &
     fi
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     ;;
   apply-wallpaper)
     path="${2:-}"
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     if [[ -n "$path" && -f "$path" ]]; then
+      rm -f "$PM_WPS_VIS"
       if command -v awww >/dev/null 2>&1; then
         if ! pgrep -x awww-daemon >/dev/null 2>&1 && command -v awww-daemon >/dev/null 2>&1; then
           setsid -f awww-daemon >/dev/null 2>&1 </dev/null
@@ -359,23 +454,27 @@ case "$cmd" in
       if [[ "$cur_theme" == "wall" ]]; then
         ( sleep 0.45; "$EWW_CFG/scripts/theme.sh" set wall ) </dev/null >/dev/null 2>&1 &
       fi
+      ( sleep 0.35; "$0" warm >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &
     fi
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
     ;;
   lock)
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     (loginctl lock-session || hyprlock || swaylock) >/dev/null 2>&1 &
     ;;
   logout)
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     (hyprctl dispatch 'hl.dsp.exit()' || hyprctl dispatch exit || loginctl terminate-user "$USER") >/dev/null 2>&1 &
     ;;
   reboot)
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     systemctl reboot >/dev/null 2>&1 &
     ;;
   poweroff)
-    "$HOME/.config/eww/scripts/popup.sh" close-all >/dev/null 2>&1 || true
+    : > "$PM_LAUNCHING_FLAG"
+    "$HOME/.config/eww/scripts/popup.sh" close-pm >/dev/null 2>&1 || true
     systemctl poweroff >/dev/null 2>&1 &
     ;;
 esac

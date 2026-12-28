@@ -1,70 +1,80 @@
 ;; ============================================================================
-;; Minimal Monochrome Power / Themes / Wallpapers Bottom Overlay
+;; Minimal Monochrome Power / Themes / Wallpapers Notch Waterfall Overlay
+;; Drops directly out of the y=0 top notch pill, springs open into Session /
+;; Themes / Wallpapers dock, and exits back through the notch waterfall.
+;; Stages: 0 notch/landing, 1 falling droplet, 2 open, 3 closing prep,
+;; 4 exit fall off-screen, 5 repositioned above screen, 6 action fade-exit.
 ;; ============================================================================
 
 (defwidget pm_widget []
-  (box :class "pm-card theme-${bar_theme}"
-       :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 0
-    ;; Header Tabs Bar (box avoids centerbox 1/3 squeeze when Session card is compact)
-    (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
-      (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
-        (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
-          :timeout "2s"
-          :onclick "~/.config/eww/scripts/powermenu.sh tab session"
-          (label :show-truncated false :text "󰐥  Session"))
-        (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
-          :timeout "2s"
-          :onclick "~/.config/eww/scripts/powermenu.sh tab themes"
-          (label :show-truncated false :text "󰏘  Themes"))
-        (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
-          :timeout "2s"
-          :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers"
-          (label :show-truncated false :text "󰋩  Wallpapers")))
-      (box :hexpand true)
-      (label :class "meta-text" :show-truncated false :text {pm_counter})
-      (button :class "pm-close-btn"
-        :timeout "2s"
-        :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
+  (box :class "pm-wrap" :orientation "v" :space-evenly false :valign "start"
+    (box :class {pm_stage == 6 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} open launch-exit" : (pm_stage == 5 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} closing-above" : (pm_stage == 4 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} closing-fall" : (pm_stage == 3 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} open closing-prep" : (pm_stage == 2 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} open" : (pm_stage == 1 ? "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} drop" : "popup-card pm-card pm-shell style-${bar_style} theme-${bar_theme} tab-${pm_tab} notch")))))}
+         :style {bar_theme == "wall" ? (pm_stage == 2 || pm_stage == 3 || pm_stage == 6 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
+         :orientation "v" :space-evenly false :spacing 0 :valign "start"
+      ;; Live clock travels inside the morphing pill during notch detach/re-entry
+      (label :class "pm-notch-time" :halign "center" :valign "center" :text time_hm)
 
-    ;; Session View (animated fold so tab switching glides rather than hard-snapping)
-    (revealer :reveal {pm_tab == "session"} :transition "slidedown" :duration "140ms"
-      (box :class "pm-session" :orientation "h" :halign "center" :space-evenly false :spacing 10
-        (button :class {pm_sel == 0 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh lock"
-          (box :orientation "v" :space-evenly false :spacing 4
-            (label :class "pm-tile-icon" :text "󰌾")
-            (label :class "pm-tile-label" :text "Lock")))
-        (button :class {pm_sel == 1 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh logout"
-          (box :orientation "v" :space-evenly false :spacing 4
-            (label :class "pm-tile-icon" :text "󰍃")
-            (label :class "pm-tile-label" :text "Log Out")))
-        (button :class {pm_sel == 2 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh reboot"
-          (box :orientation "v" :space-evenly false :spacing 4
-            (label :class "pm-tile-icon" :text "󰑓")
-            (label :class "pm-tile-label" :text "Restart")))
-        (button :class {pm_sel == 3 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
-          (box :orientation "v" :space-evenly false :spacing 4
-            (label :class "pm-tile-icon" :text "󰐥")
-            (label :class "pm-tile-label" :text "Power Off")))))
+      ;; Wrapped in hscroll GtkScrolledWindow so card min-widths never snap the horizontal bloom
+      (revealer :visible {pm_stage == 2 || pm_stage == 3 || pm_stage == 6} :reveal {pm_stage == 2 || pm_stage == 3 || pm_stage == 6} :transition "none" :duration "0ms"
+        (scroll :hscroll true :vscroll false :class {pm_tab == "session" ? "pm-clip-scroll session" : (pm_tab == "themes" ? "pm-clip-scroll themes" : "pm-clip-scroll wallpapers")}
+          (box :class {pm_content ? "pm-body pm-fade visible" : "pm-body pm-fade"} :orientation "v" :space-evenly false :spacing 0
+            ;; Header Tabs Bar
+            (box :orientation "h" :space-evenly false :spacing 8 :valign "center"
+              (box :class "seg-track pm-tabs" :orientation "h" :space-evenly false :spacing 2 :halign "start"
+                (button :class {pm_tab == "session" ? "seg-btn active" : "seg-btn"}
+                  :timeout "2s"
+                  :onclick "~/.config/eww/scripts/powermenu.sh tab session"
+                  (label :show-truncated false :text "󰐥  Session"))
+                (button :class {pm_tab == "themes" ? "seg-btn active" : "seg-btn"}
+                  :timeout "2s"
+                  :onclick "~/.config/eww/scripts/powermenu.sh tab themes"
+                  (label :show-truncated false :text "󰏘  Themes"))
+                (button :class {pm_tab == "wallpapers" ? "seg-btn active" : "seg-btn"}
+                  :timeout "2s"
+                  :onclick "~/.config/eww/scripts/powermenu.sh tab wallpapers"
+                  (label :show-truncated false :text "󰋩  Wallpapers")))
+              (box :hexpand true)
+              (label :class "meta-text" :show-truncated false :text {pm_counter})
+              (button :class "pm-close-btn"
+                :timeout "2s"
+                :onclick "~/.config/eww/scripts/popup.sh close-pm" "󰅖"))
 
-    ;; Media View (always visible container — empty [] on Session avoids Eww hidden-for collapse bug)
-    (eventbox
-      :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
-      (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
-        (for it in pm_items
-          (button :class {it.selected ? "pm-media-card selected" : (it.active ? "pm-media-card active" : "pm-media-card")}
-            :timeout "2s"
-            :tooltip {it.name}
-            :onclick "~/.config/eww/scripts/powermenu.sh apply-item '${it.kind}' '${it.val}'"
-            (box :orientation "v" :space-evenly false :spacing 6
-              (box :class "pm-thumb" :style "background-image: url('${it.thumb}');")
-              (label :class "pm-media-name" :visible {pm_tab == "themes"} :show-truncated false :text {it.name}))))))))
+            ;; Session View
+            (box :class "pm-session" :visible {pm_tab == "session"} :orientation "h" :halign "center" :space-evenly false :spacing 10
+              (button :class {pm_sel == 0 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh lock"
+                (box :orientation "v" :space-evenly false :spacing 4
+                  (label :class "pm-tile-icon" :text "󰌾")
+                  (label :class "pm-tile-label" :text "Lock")))
+              (button :class {pm_sel == 1 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh logout"
+                (box :orientation "v" :space-evenly false :spacing 4
+                  (label :class "pm-tile-icon" :text "󰍃")
+                  (label :class "pm-tile-label" :text "Log Out")))
+              (button :class {pm_sel == 2 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh reboot"
+                (box :orientation "v" :space-evenly false :spacing 4
+                  (label :class "pm-tile-icon" :text "󰑓")
+                  (label :class "pm-tile-label" :text "Restart")))
+              (button :class {pm_sel == 3 ? "pm-tile selected" : "pm-tile"} :onclick "~/.config/eww/scripts/powermenu.sh poweroff"
+                (box :orientation "v" :space-evenly false :spacing 4
+                  (label :class "pm-tile-icon" :text "󰐥")
+                  (label :class "pm-tile-label" :text "Power Off"))))
+
+            ;; Media Strip View (kept unhidden — empty [] on Session avoids Eww hidden-for collapse bug)
+            (eventbox
+              :onscroll "~/.config/eww/scripts/powermenu.sh move $([ '{}' = 'up' ] && echo left || echo right) &"
+              (box :class "pm-strip" :orientation "h" :space-evenly false :spacing 12 :halign "center"
+                (for it in pm_items
+                  (button :class {it.selected ? "pm-media-card selected" : (it.active ? "pm-media-card active" : "pm-media-card")}
+                    :timeout "2s"
+                    :tooltip {it.name}
+                    :onclick "~/.config/eww/scripts/powermenu.sh apply-item '${it.kind}' '${it.val}'"
+                    (box :orientation "v" :space-evenly false :spacing 6
+                      (box :class "pm-thumb" :style "background-image: url('${it.thumb}');")
+                      (label :class "pm-media-name" :visible {pm_tab == "themes"} :show-truncated false :text {it.name}))))))))))))
 
 (defwindow powermenu
   :monitor 0
-  :geometry (geometry :x "0px" :y "28px" :anchor "bottom center")
+  :geometry (geometry :x "0px" :y "0px" :width "980px" :height "100%" :anchor "top center")
   :stacking "overlay"
   :focusable false
   :namespace "eww-powermenu"
-  (revealer :reveal {popup_revealed == "powermenu"} :transition "slideup" :duration {popup_revealed == "powermenu" ? "200ms" : "180ms"}
-    (pm_widget)))
+  (pm_widget))

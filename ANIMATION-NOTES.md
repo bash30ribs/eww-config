@@ -16,3 +16,10 @@ without checking with the user first:
 
 Motion tokens live in scss/_tokens.scss. If you improve something,
 keep these behaviours and note the change here. Thanks!
+
+Update:
+- Power Menu (`Session`, `Themes`, `Wallpapers` in `yuck/powermenu.yuck` /
+  `scss/_powermenu.scss` / `scripts/popup.sh`) now uses the matching
+  notch-to-droplet waterfall drop, spring bloom, interruptible exit fall,
+  half-notch re-entry, and quick `launch-exit` fade on selection while
+  preserving all existing launcher timings and tokens unchanged.

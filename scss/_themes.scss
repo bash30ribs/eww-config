@@ -4,17 +4,20 @@
   background-color: #000000;
 }
 
-.popup-card.launcher-card.theme-obsidian:not(.open) {
+.popup-card.launcher-card.theme-obsidian:not(.open),
+.popup-card.pm-shell.theme-obsidian:not(.open) {
   background-color: #000000;
   border-color: rgba(255, 255, 255, 0.06);
 }
 
-.popup-card.launcher-card.theme-slate:not(.open) {
+.popup-card.launcher-card.theme-slate:not(.open),
+.popup-card.pm-shell.theme-slate:not(.open) {
   background-color: #0c1118;
   border-color: rgba(186, 208, 240, 0.08);
 }
 
-.popup-card.launcher-card.theme-frost:not(.open) {
+.popup-card.launcher-card.theme-frost:not(.open),
+.popup-card.pm-shell.theme-frost:not(.open) {
   background-color: #17191f;
   border-color: rgba(255, 255, 255, 0.10);
 }

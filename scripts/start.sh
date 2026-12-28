@@ -19,7 +19,12 @@ if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-cc-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-media-open \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-open "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-ready \
         "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-anim-token "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-anim-pid \
-        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-state
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-launcher-state \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-pm-open \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-pm-launching \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-pm-anim-token \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-pm-anim-pid \
+        "${XDG_RUNTIME_DIR:-/tmp}"/eww-pm-state
   cur_sm=$(hyprctl submap 2>/dev/null || echo "")
   if [[ "$cur_sm" == "eww-launcher" || "$cur_sm" == "eww-powermenu" ]]; then
     hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1 || true
@@ -30,6 +35,7 @@ if ! eww --config "$CFG" --no-daemonize ping >/dev/null 2>&1; then
 import os, signal
 me = os.getpid()
 ppid_map = {}
+parent_of = {}
 procs = {}
 for p in os.listdir("/proc"):
     if not p.isdigit(): continue
@@ -40,22 +46,32 @@ for p in os.listdir("/proc"):
         st = open(f"/proc/{pid}/status").read()
         pp = int(next(l.split()[1] for l in st.splitlines() if l.startswith("PPid:")))
         procs[pid] = args
+        parent_of[pid] = pp
         ppid_map.setdefault(pp, []).append(pid)
     except Exception:
         pass
+ancestors = set()
+cur = me
+while cur > 1 and cur not in ancestors:
+    ancestors.add(cur)
+    cur = parent_of.get(cur, 0)
 targets = set()
 def is_eww_listener(args):
-    joined = " ".join(args)
-    if "/eww/scripts/" in joined and ("listen" in args or "notifyd.py" in joined or "workspaces.sh" in joined):
+    if not args or (len(args) >= 2 and args[1] == "-c"):
+        return False
+    a1 = args[1] if len(args) > 1 else args[0]
+    if "/eww/scripts/" in a1 and (args[-1] in ("listen", "win-listen") or a1.endswith("notifyd.py")):
         return True
-    if "eww-sysinfo-listen.pid" in joined or "eww-media-pinned" in joined:
+    rest = " ".join(args[1:])
+    if "eww-sysinfo-listen.pid" in rest or "eww-media-pinned" in rest:
         return True
     return False
 for pid, args in procs.items():
-    if pid != me and is_eww_listener(args):
+    if pid not in ancestors and is_eww_listener(args):
         targets.add(pid)
         for ch in ppid_map.get(pid, []):
-            targets.add(ch)
+            if ch not in ancestors:
+                targets.add(ch)
 for pid in targets:
     try: os.kill(pid, signal.SIGTERM)
     except Exception: pass
@@ -109,4 +125,5 @@ fi
 
 ( exec 9>&-; "$CFG/scripts/clipboard.sh" sync >/dev/null 2>&1 & )
 ( exec 9>&-; "$CFG/scripts/launcher.py" warm >/dev/null 2>&1 & )
+( exec 9>&-; "$CFG/scripts/powermenu.sh" warm >/dev/null 2>&1 & )
 ( exec 9>&-; "$CFG/scripts/snipping.sh" state >/dev/null 2>&1 & )

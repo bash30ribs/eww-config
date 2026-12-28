@@ -18,6 +18,11 @@ LAUNCHER_READY_FILE="$STATE_DIR/eww-launcher-ready"
 LAUNCHER_ANIM_TOKEN="$STATE_DIR/eww-launcher-anim-token"
 LAUNCHER_ANIM_PID="$STATE_DIR/eww-launcher-anim-pid"
 LAUNCHER_STATE_FILE="$STATE_DIR/eww-launcher-state"
+PM_OPEN_FLAG="$STATE_DIR/eww-pm-open"
+PM_ANIM_TOKEN="$STATE_DIR/eww-pm-anim-token"
+PM_ANIM_PID="$STATE_DIR/eww-pm-anim-pid"
+PM_STATE_FILE="$STATE_DIR/eww-pm-state"
+PM_LAUNCHING_FLAG="$STATE_DIR/eww-pm-launching"
 MEDIA_HOVER_TOKEN="$STATE_DIR/eww-media-hover-token"
 MEDIA_OPEN_BY_HOVER="$STATE_DIR/eww-media-hover-opened"
 MEDIA_DISMISS_AT="$STATE_DIR/eww-media-dismiss-at"
@@ -116,6 +121,18 @@ kill_launcher_anim() {
   fi
 }
 
+kill_pm_anim() {
+  rm -f "$PM_ANIM_TOKEN"
+  if [[ -r "$PM_ANIM_PID" ]]; then
+    local apid=""
+    IFS= read -r apid < "$PM_ANIM_PID" || true
+    if [[ "$apid" =~ ^[0-9]+$ ]] && (( apid != BASHPID )); then
+      kill "$apid" 2>/dev/null || true
+    fi
+    rm -f "$PM_ANIM_PID"
+  fi
+}
+
 close_all_now() {
   local active="${1:-}"
   [[ -z "$active" ]] && active=$(eww_query active-windows)
@@ -125,11 +142,12 @@ close_all_now() {
     date +%s%3N > "$MEDIA_DISMISS_AT"
   fi
   kill_launcher_anim
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE"
+  kill_pm_anim
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false pm_active=false pm_stage=0 pm_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
@@ -279,6 +297,139 @@ retract_launcher_async() {
     fi
   ) </dev/null >/dev/null 2>&1 &
   echo $! > "$LAUNCHER_ANIM_PID"
+}
+
+open_pm_seq() {
+  local active="$1" tab="${2:-session}" tok interrupted=0
+  case "$tab" in session|themes|wallpapers) ;; *) tab="session" ;; esac
+  if [[ -r "$PM_STATE_FILE" && "$(< "$PM_STATE_FILE")" == "closing" ]]; then
+    interrupted=1
+  fi
+  kill_launcher_anim
+  kill_pm_anim
+  tok="$$:$(date +%s%N)"
+  echo "$tok" > "$PM_ANIM_TOKEN"
+  echo "opening" > "$PM_STATE_FILE"
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE" "$PM_LAUNCHING_FLAG"
+  : > "$PM_OPEN_FLAG"
+  echo "$tab" > "$STATE_DIR/eww-pm-tab"
+  close_from_snapshot "$active" "powermenu" 0 0
+  clear_open_flags
+
+  # Resolve thumbnails/selection synchronously from fast cache so zero heavy
+  # JSON updates fire mid-bloom.
+  local payload sel_part rest rest2 cnt_part vis_part extra_var=""
+  payload=$("$HOME/.config/eww/scripts/powermenu.sh" fast-prepare "$tab" 2>/dev/null || printf '0\t0\t\t[]')
+  rest="${payload#*$'\t'}"
+  sel_part="${rest%%$'\t'*}"; rest2="${rest#*$'\t'}"
+  cnt_part="${rest2%%$'\t'*}"; vis_part="${rest2#*$'\t'}"
+  [[ -z "$sel_part" ]] && sel_part=0
+  [[ -z "$vis_part" ]] && vis_part="[]"
+  [[ "$tab" == "themes" ]] && extra_var="pm_themes"
+  [[ "$tab" == "wallpapers" ]] && extra_var="pm_wallpapers"
+
+  local upd_args=(
+    pm_content=false active_popup="" popup_revealed="" popup_fold=0
+    launcher_active=false launcher_stage=0 launcher_content=false
+    wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
+    pm_tab="$tab" pm_sel="$sel_part" pm_counter="$cnt_part" pm_items="$vis_part"
+  )
+  [[ -n "$extra_var" ]] && upd_args+=("${extra_var}=$vis_part")
+  if (( interrupted )); then
+    upd_args+=(pm_active=true)
+  else
+    upd_args+=(pm_stage=0)
+  fi
+  eww_cmd update "${upd_args[@]}"
+
+  if grep -q "^popup_backdrop:" <<< "$active"; then
+    if ! grep -q "^powermenu:" <<< "$active"; then
+      eww_cmd open powermenu
+    fi
+  else
+    if ! grep -q "^powermenu:" <<< "$active"; then
+      eww_cmd open-many popup_backdrop powermenu
+    else
+      eww_cmd open popup_backdrop
+    fi
+  fi
+  enter_powermenu_submap
+  (
+    exec 8>&-
+    _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
+    if (( interrupted )); then
+      _check || exit 0
+      eww_cmd update pm_stage=2
+    else
+      sleep 0.012
+      _check || exit 0
+      eww_cmd update pm_active=true pm_stage=1
+      sleep 0.126
+    fi
+    _check || exit 0
+    eww_cmd update pm_stage=2
+    sleep 0.150
+    _check || exit 0
+    echo "open" > "$PM_STATE_FILE"
+    eww_cmd update pm_content=true
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$PM_ANIM_PID"
+}
+
+retract_pm_async() {
+  local tok
+  kill_pm_anim
+  tok="$$:$(date +%s%N)"
+  echo "$tok" > "$PM_ANIM_TOKEN"
+  echo "closing" > "$PM_STATE_FILE"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG"
+  leave_launcher_submap
+  if [[ -e "$PM_LAUNCHING_FLAG" ]]; then
+    rm -f "$PM_LAUNCHING_FLAG"
+    eww_cmd update active_popup="" pm_stage=6 pm_active=false
+    (
+      exec 8>&-
+      _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
+      sleep 0.17
+      _check || exit 0
+      force_lock
+      if _check; then
+        rm -f "$PM_ANIM_TOKEN" "$PM_ANIM_PID" "$PM_STATE_FILE"
+        eww_cmd close powermenu popup_backdrop
+        eww_cmd update pm_content=false pm_stage=0
+      fi
+    ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$PM_ANIM_PID"
+    return
+  fi
+  eww_cmd update pm_content=false active_popup=""
+  (
+    exec 8>&-
+    _check() { [[ -r "$PM_ANIM_TOKEN" && "$(< "$PM_ANIM_TOKEN")" == "$tok" ]]; }
+    sleep 0.032
+    _check || exit 0
+    eww_cmd update pm_stage=3
+    sleep 0.120
+    _check || exit 0
+    eww_cmd update pm_stage=4
+    sleep 0.300
+    _check || exit 0
+    eww_cmd update pm_stage=5
+    sleep 0.016
+    _check || exit 0
+    eww_cmd update pm_stage=0
+    sleep 0.256
+    _check || exit 0
+    eww_cmd update pm_active=false
+    sleep 0.030
+    _check || exit 0
+    force_lock
+    if _check; then
+      rm -f "$PM_ANIM_TOKEN" "$PM_ANIM_PID" "$PM_STATE_FILE"
+      eww_cmd close powermenu popup_backdrop
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$PM_ANIM_PID"
 }
 
 retract_and_close_async() {
@@ -679,31 +830,45 @@ case "$cmd" in
     tab="${2:-session}"
     with_lock
     active=$(eww_query active-windows)
+    pstate="closed"
+    [[ -r "$PM_STATE_FILE" ]] && IFS= read -r pstate < "$PM_STATE_FILE" || pstate="closed"
+    if grep -q "^powermenu:" <<< "$active" && [[ "$pstate" != "closing" ]]; then
+      cur_tab=$(eww_query get pm_tab)
+      if [[ -n "${2:-}" && "$cur_tab" != "$tab" ]]; then
+        ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
+      else
+        retract_pm_async
+      fi
+    else
+      open_pm_seq "$active" "$tab"
+    fi
+    ;;
+  close-pm)
+    with_lock
+    active=$(eww_query active-windows)
+    pstate="closed"
+    [[ -r "$PM_STATE_FILE" ]] && IFS= read -r pstate < "$PM_STATE_FILE" || pstate="closed"
     if grep -q "^powermenu:" <<< "$active"; then
+      [[ "$pstate" == "closing" ]] || retract_pm_async
+    else
+      close_all_now "$active"
+    fi
+    ;;
+  dismiss)
+    with_lock
+    active=$(eww_query active-windows)
+    if grep -q "^popup_launcher:" <<< "$active"; then
+      lstate="closed"
+      [[ -r "$LAUNCHER_STATE_FILE" ]] && IFS= read -r lstate < "$LAUNCHER_STATE_FILE" || lstate="closed"
+      [[ "$lstate" == "closing" ]] || retract_launcher_async
+    elif grep -q "^powermenu:" <<< "$active"; then
+      pstate="closed"
+      [[ -r "$PM_STATE_FILE" ]] && IFS= read -r pstate < "$PM_STATE_FILE" || pstate="closed"
+      [[ "$pstate" == "closing" ]] || retract_pm_async
+    elif [[ -n "$(eww_query get active_popup)" ]]; then
       retract_and_close_async
     else
-      rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN"
-      leave_launcher_submap
-      clear_open_flags
-      close_from_snapshot "$active" "" 0 0
-      eww_cmd update active_popup="" popup_revealed="" popup_fold=0 wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false pm_tab="$tab"
-      # Clear stale items when opening to a different tab or session
-      prev_pm_tab=$(eww_query get pm_tab)
-      if [[ "$tab" == "session" ]]; then
-        eww_cmd update pm_sel=0 pm_counter="" pm_items="[]"
-      elif [[ "$prev_pm_tab" != "$tab" ]]; then
-        eww_cmd update pm_counter="" pm_items="[]"
-      fi
-      if ! grep -q "^popup_backdrop:" <<< "$active"; then
-        eww_cmd open popup_backdrop
-      fi
-      eww_cmd open powermenu
-      enter_powermenu_submap
-      run_fold_cascade "powermenu"
-      # Refresh thumbnails asynchronously so the lock is never held
-      ( exec 8>&-; "$HOME/.config/eww/scripts/powermenu.sh" tab "$tab" ) </dev/null >/dev/null 2>&1 &
-      # Keep powermenu / themes / wallpapers open until picked, toggled, or backdrop clicked
-      rm -f "$POPUP_TOKEN"
+      close_all_now "$active"
     fi
     ;;
   toggle-bar)
@@ -733,7 +898,8 @@ case "$cmd" in
     # Emergency & backdrop dismiss: ALWAYS reset submap and tokens before lock,
     # never sleep while holding the lock, and never silently drop on lock contention.
     kill_launcher_anim
-    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED"
+    kill_pm_anim
+    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG"
     leave_launcher_submap
     force_lock
     close_all_now ""

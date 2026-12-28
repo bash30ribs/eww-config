@@ -1,12 +1,229 @@
-// Clean monochrome obsidian Power / Themes / Wallpapers overlay
+// Monochrome Obsidian Power / Themes / Wallpapers Notch Waterfall
 
-.pm-card {
-  background-color: $bg-popup;
+.pm-wrap {
+  background-color: transparent;
+}
+
+.popup-card.pm-shell {
+  // Morphs directly from the exact 79x34 top notch clock pill (980px window centered)
+  background-color: $bg-notch;
+  min-height: 34px;
+  padding: 0px;
+  margin-top: 0px;
+  margin-left: 451px;
+  margin-right: 450px;
+  margin-bottom: 0px;
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  border: 1px solid transparent;
+  transition: margin-top $motion-land,
+              margin-left $motion-land,
+              margin-right $motion-land,
+              margin-bottom $motion-land,
+              min-height $motion-land,
+              padding $motion-land,
+              border-radius $motion-land,
+              border-color $motion-land,
+              background-color $motion-land;
+
+  &.style-island:not(.drop):not(.open):not(.closing-fall):not(.closing-above) {
+    margin-top: 5px;
+    margin-left: 453px;
+    margin-right: 453px;
+    min-height: 28px;
+    border-radius: 999px;
+    border-color: $hairline;
+  }
+
+  &.style-compact:not(.drop):not(.open):not(.closing-fall):not(.closing-above) {
+    margin-left: 457px;
+    margin-right: 457px;
+    min-height: 28px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+  }
+
+  // Droplet detaching & accelerating downward out of the bar
+  &.drop {
+    margin-top: 104px;
+    margin-left: 451px;
+    margin-right: 450px;
+    margin-bottom: 0px;
+    min-height: 50px;
+    padding: 0px;
+    border-radius: 25px;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: $bg-notch;
+    transition: margin-top $motion-fall,
+                margin-left $motion-fall,
+                margin-right $motion-fall,
+                margin-bottom $motion-fall,
+                min-height $motion-fall,
+                padding $motion-fall,
+                border-radius $motion-fall,
+                border-color $motion-fall,
+                background-color $motion-fall;
+  }
+
+  // Spring bloom outward into Session / Themes / Wallpapers dock
+  &.open {
+    margin-top: 104px;
+    margin-left: 30px;
+    margin-right: 30px;
+    margin-bottom: 14px;
+    min-height: 168px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background-color: $bg-popup;
+    border-color: $hairline;
+    border-top-color: rgba(255, 255, 255, 0.28);
+    opacity: 1.0;
+    transition: margin-top $motion-bloom,
+                margin-left $motion-bloom,
+                margin-right $motion-bloom,
+                margin-bottom $motion-bloom,
+                min-height $motion-bloom,
+                padding $motion-bloom,
+                border-radius $motion-bloom,
+                border-color $motion-bloom,
+                background-color $motion-bloom,
+                opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    &.tab-session {
+      margin-left: 295px;
+      margin-right: 295px;
+      min-height: 138px;
+    }
+
+    &.tab-wallpapers {
+      margin-left: 30px;
+      margin-right: 30px;
+      min-height: 166px;
+    }
+
+    &.tab-themes {
+      margin-left: 30px;
+      margin-right: 30px;
+      min-height: 186px;
+    }
+
+    // One-frame prep nudge before collapsing back into droplet
+    &.closing-prep {
+      margin-top: 94px;
+      transition: margin-top 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    // Clean fade-out when applying Wallpaper / Theme / Session action
+    &.launch-exit {
+      opacity: 0.0;
+      margin-top: 94px;
+      transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1),
+                  margin-top 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+
+  // Accelerating exit drop off the bottom of the screen
+  &.closing-fall {
+    margin-top: 1250px;
+    margin-left: 451px;
+    margin-right: 450px;
+    margin-bottom: 0px;
+    min-height: 50px;
+    padding: 0px;
+    border-radius: 25px;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: $bg-notch;
+    transition: margin-top $motion-exit-fall,
+                margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-bottom 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 210ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  // Invisible snap above top screen edge right before landing into the notch
+  &.closing-above {
+    margin-top: -56px;
+    margin-left: 451px;
+    margin-right: 450px;
+    margin-bottom: 0px;
+    min-height: 34px;
+    padding: 0px;
+    border-radius: 0px 0px 16px 16px;
+    border-color: transparent;
+    background-color: $bg-notch;
+    transition: none;
+  }
+}
+
+.pm-notch-time {
+  color: $fg-muted;
+  font-size: 13px;
+  font-weight: 500;
+  font-feature-settings: "tnum";
+  opacity: 0.0;
+  margin-top: 9px;
+  margin-bottom: -27px;
+  transition: opacity 70ms ease, color 70ms ease;
+}
+
+.popup-card.pm-shell.notch .pm-notch-time,
+.popup-card.pm-shell.drop .pm-notch-time {
+  opacity: 1.0;
   color: $fg-primary;
-  border: 1px solid $hairline;
-  border-top-color: rgba(255, 255, 255, 0.26);
-  border-radius: 16px;
-  padding: 10px 12px;
+  transition: none;
+}
+
+.popup-card.pm-shell.style-island .pm-notch-time,
+.popup-card.pm-shell.style-compact .pm-notch-time {
+  margin-top: 6px;
+  margin-bottom: -24px;
+}
+
+.popup-card.pm-shell.notch {
+  animation: land-squash 200ms cubic-bezier(0.22, 1, 0.36, 1) 190ms;
+}
+
+.pm-fade {
+  opacity: 0.0;
+  transition: opacity $motion-content-exit;
+
+  &.visible {
+    opacity: 1.0;
+    transition: opacity $motion-content-enter;
+  }
+}
+
+.pm-clip-scroll {
+  min-height: 142px;
+  background-color: transparent;
+  transition: min-height $motion-bloom;
+
+  &.session {
+    min-height: 114px;
+  }
+
+  &.wallpapers {
+    min-height: 142px;
+  }
+
+  &.themes {
+    min-height: 164px;
+  }
+
+  scrollbar,
+  scrollbar slider,
+  scrollbar trough {
+    background-color: transparent;
+    min-height: 0px;
+    min-width: 0px;
+    opacity: 0.0;
+  }
 }
 
 .pm-tabs {
@@ -69,10 +286,6 @@
   font-weight: 600;
 }
 
-.pm-scroll {
-  min-height: 128px;
-}
-
 .pm-media-card {
   margin-top: 10px;
   border-radius: 12px;
@@ -109,16 +322,4 @@
   font-weight: 500;
   color: $fg-secondary;
   padding-bottom: 2px;
-}
-
-scrollbar slider {
-  background-color: rgba(255, 255, 255, 0.45);
-  border-radius: 999px;
-  min-height: 3px;
-  min-width: 3px;
-}
-
-scrollbar trough {
-  background-color: rgba(255, 255, 255, 0.06);
-  border-radius: 999px;
 }
