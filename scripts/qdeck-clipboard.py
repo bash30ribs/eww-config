@@ -263,9 +263,9 @@ def find_matching_screenshot(sha_hex):
     return None
 
 
-def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard"):
+def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard", pinned=False, return_id=False):
     if not raw_bytes or len(raw_bytes) < 32:
-        return False
+        return "" if return_id else False
     sha_hex = hashlib.sha256(raw_bytes).hexdigest()
     item_id = f"img-{sha_hex[:16]}"
     now = ts if ts is not None else time.time()
@@ -273,10 +273,10 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard"):
     with history_lock():
         dismissed = read_dismissed_unlocked()
         if source == "screenshot" and item_id in dismissed:
-            return False
+            return "" if return_id else False
         if source == "clipboard" and ts is None and is_recent_self_copy_unlocked(item_id):
-            return True
-        if source == "clipboard" and item_id in dismissed:
+            return item_id if return_id else True
+        if source in ("clipboard", "drop") and item_id in dismissed:
             dismissed.discard(item_id)
             write_dismissed_unlocked(dismissed)
 
@@ -288,11 +288,13 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard"):
                     # Preserve explicit timestamp unless clipboard capture is newer
                     if ts is None or now > it.get("timestamp", 0):
                         it["timestamp"] = now
+                    if pinned:
+                        it["pinned"] = True
                     if preferred_path and os.path.isfile(preferred_path):
                         it["path"] = preferred_path
                         it["title"] = os.path.basename(preferred_path)
                     write_history_unlocked(items)
-                    return True
+                    return item_id if return_id else True
 
         img_path = preferred_path
         if not img_path or not os.path.isfile(img_path):
@@ -316,20 +318,20 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard"):
             "sizeBytes": len(raw_bytes),
             "title": os.path.basename(img_path),
             "timestamp": now,
-            "pinned": False,
+            "pinned": bool(pinned),
             "source": source,
         }
         items.insert(0, entry)
         write_history_unlocked(items)
-        return True
+        return item_id if return_id else True
 
 
-def upsert_text(text, ts=None):
+def upsert_text(text, ts=None, pinned=False, return_id=False):
     if not text or not text.strip():
-        return False
+        return "" if return_id else False
     raw = text.encode("utf-8", errors="replace")
     if len(raw) > MAX_TEXT_BYTES:
-        return False
+        return "" if return_id else False
 
     sha_hex = hashlib.sha256(b"text:" + raw).hexdigest()
     item_id = f"txt-{sha_hex[:16]}"
@@ -352,13 +354,15 @@ def upsert_text(text, ts=None):
 
     with history_lock():
         if ts is None and is_recent_self_copy_unlocked(item_id):
-            return True
+            return item_id if return_id else True
         items = read_history_unlocked()
         for it in items:
             if it.get("id") == item_id:
                 it["timestamp"] = now
+                if pinned:
+                    it["pinned"] = True
                 write_history_unlocked(items)
-                return True
+                return item_id if return_id else True
 
         entry = {
             "id": item_id,
@@ -373,19 +377,19 @@ def upsert_text(text, ts=None):
             "lineCount": max(1, len(lines)),
             "charCount": len(text),
             "timestamp": now,
-            "pinned": False,
+            "pinned": bool(pinned),
         }
         items.insert(0, entry)
         write_history_unlocked(items)
-        return True
+        return item_id if return_id else True
 
 
-def upsert_file(path, pinned=False):
+def upsert_file(path, pinned=False, return_id=False):
     if not path:
-        return False
+        return "" if return_id else False
     path = os.path.expanduser(str(path).strip())
     if not os.path.exists(path):
-        return False
+        return "" if return_id else False
 
     canon = os.path.realpath(path)
     filename = os.path.basename(canon)
@@ -393,7 +397,7 @@ def upsert_file(path, pinned=False):
     try:
         st = os.stat(canon)
     except OSError:
-        return False
+        return "" if return_id else False
 
     sha_hex = hashlib.sha256(f"file:{canon}:{st.st_size}".encode("utf-8")).hexdigest()
     item_id = f"file-{sha_hex[:16]}"
@@ -407,7 +411,7 @@ def upsert_file(path, pinned=False):
                 if pinned:
                     it["pinned"] = True
                 write_history_unlocked(items)
-                return True
+                return item_id if return_id else True
 
         entry = {
             "id": item_id,
@@ -421,7 +425,7 @@ def upsert_file(path, pinned=False):
         }
         items.insert(0, entry)
         write_history_unlocked(items)
-        return True
+        return item_id if return_id else True
 
 
 def capture_clipboard():
@@ -780,10 +784,23 @@ def main():
         toggle_pin(sys.argv[2])
     elif cmd == "delete" and len(sys.argv) > 2:
         delete_item(sys.argv[2])
+    elif cmd == "add-image" and len(sys.argv) > 2:
+        img_p = os.path.expanduser(sys.argv[2])
+        if os.path.isfile(img_p):
+            with open(img_p, "rb") as f:
+                raw_img = f.read()
+            iid = upsert_image(raw_img, preferred_path=os.path.realpath(img_p), source="drop", pinned=True, return_id=True)
+            if iid:
+                print(iid)
     elif cmd == "add-file" and len(sys.argv) > 2:
-        upsert_file(sys.argv[2], pinned=True)
+        iid = upsert_file(sys.argv[2], pinned=True, return_id=True)
+        if iid:
+            print(iid)
     elif cmd == "add-text" and len(sys.argv) > 2:
-        upsert_text(" ".join(sys.argv[2:]))
+        raw_txt = sys.stdin.read() if sys.argv[2] == "-" else " ".join(sys.argv[2:])
+        iid = upsert_text(raw_txt, pinned=True, return_id=True)
+        if iid:
+            print(iid)
     elif cmd == "clear":
         clear_unpinned()
     else:

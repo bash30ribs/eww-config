@@ -729,6 +729,18 @@ case "$cmd" in
     fi
     open_target_fast "$active" "$name" "$target"
     ;;
+  open-clip)
+    tab="${2:-image}"
+    case "$tab" in image|text|file) ;; *) tab="image" ;; esac
+    with_lock
+    active=$(eww_query active-windows)
+    if grep -q "^popup_clipboard:" <<< "$active"; then
+      eww_cmd update clip_tab="$tab"
+      schedule_popup_close
+    else
+      open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=$tab"
+    fi
+    ;;
   clip-scroll)
     dir="${2:-up}"
     try_lock

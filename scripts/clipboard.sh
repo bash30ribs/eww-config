@@ -19,6 +19,8 @@ STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 QUERY_FILE="$STATE_DIR/eww-clip-query"
 FILTER_FILE="$STATE_DIR/eww-clip-filter"
 CLEAR_ARM_TOKEN="$STATE_DIR/eww-clip-clear-arm"
+CLIP_DROP_TOKEN="$STATE_DIR/eww-clip-drop-tok"
+BAR_DROP_TOKEN="$STATE_DIR/eww-clip-bar-drop-tok"
 
 ensure_daemon() {
   if [[ -f "$BACKEND" ]] && ! pgrep -f "qdeck-clipboard\.py daemon" >/dev/null 2>&1; then
@@ -364,26 +366,117 @@ case "$cmd" in
       setsid -f swappy -f "$fpath" >/dev/null 2>&1 </dev/null
     fi
     ;;
-  drop)
+  drop|bar-drop)
+    mode="$cmd"
     shift || true
     payload="$*"
     if [[ -n "$payload" && -f "$BACKEND" ]]; then
-      python3 - "$BACKEND" "$payload" <<'PY'
+      ensure_daemon
+      res=$(
+        python3 - "$BACKEND" "$payload" <<'PY'
 import os, subprocess, sys, urllib.parse
 
 backend, raw = sys.argv[1], sys.argv[2].strip()
+IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tiff"}
 lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
-handled = False
+tab = ""
+last_id = ""
+img_n = 0
+file_n = 0
+last_name = ""
+
 for ln in lines:
+    candidate = ""
     if ln.startswith("file://"):
-        path = urllib.parse.unquote(urllib.parse.urlparse(ln).path)
-        if os.path.exists(path):
-            subprocess.run(["python3", backend, "add-file", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            handled = True
-if not handled and raw:
-    subprocess.run(["python3", backend, "add-text", raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        candidate = urllib.parse.unquote(urllib.parse.urlparse(ln).path)
+    elif (ln.startswith("/") or ln.startswith("~/")) and os.path.exists(os.path.expanduser(ln)):
+        candidate = os.path.expanduser(ln)
+    if candidate and os.path.exists(candidate):
+        ext = os.path.splitext(candidate)[1].lower()
+        if os.path.isfile(candidate) and ext in IMG_EXTS:
+            out = subprocess.check_output(["python3", backend, "add-image", candidate], text=True, stderr=subprocess.DEVNULL).strip()
+            if out:
+                last_id = out
+                img_n += 1
+                last_name = os.path.basename(candidate)
+                tab = "image"
+        else:
+            out = subprocess.check_output(["python3", backend, "add-file", candidate], text=True, stderr=subprocess.DEVNULL).strip()
+            if out:
+                last_id = out
+                file_n += 1
+                last_name = os.path.basename(candidate)
+                if tab != "image":
+                    tab = "file"
+
+if not last_id and raw:
+    out = subprocess.check_output(["python3", backend, "add-text", "-"], input=raw, text=True, stderr=subprocess.DEVNULL).strip()
+    if out:
+        last_id = out
+        tab = "text"
+        collapsed = " ".join(raw.split())
+        if len(collapsed) > 22:
+            collapsed = collapsed[:19] + "…"
+        label = f"Dropped text · {collapsed}" if collapsed else "Dropped into Text"
+        print(f"{tab}\t{last_id}\t{label}")
+        sys.exit(0)
+
+if last_id:
+    total = img_n + file_n
+    if total > 1:
+        noun = "screenshots" if tab == "image" and file_n == 0 else "items"
+        label = f"Dropped {total} {noun}"
+    else:
+        short = last_name if len(last_name) <= 24 else (last_name[:21] + "…")
+        where = "Screenshots" if tab == "image" else "Files"
+        label = f"Pinned to {where} · {short}"
+    print(f"{tab}\t{last_id}\t{label}")
 PY
-      push_data
+      )
+      if [[ -n "$res" ]]; then
+        IFS=$'\t' read -r drop_tab drop_id drop_label <<< "$res"
+        [[ -n "$drop_tab" ]] || drop_tab="file"
+        [[ -n "$drop_label" ]] || drop_label="Pinned to Clipboard"
+        tok="$$:$(date +%s%N)"
+        echo "$tok" > "$CLIP_DROP_TOKEN"
+        clip_json=$(render_json)
+        if [[ "$mode" == "bar-drop" ]]; then
+          btok="$$:$(date +%s%N)"
+          echo "$btok" > "$BAR_DROP_TOKEN"
+          eww_cmd update \
+            clip_bar_drop=true \
+            clip_tab="$drop_tab" \
+            clip_dropped_id="$drop_id" \
+            clip_drop_label="$drop_label" \
+            clip_drop_active=true \
+            clip_data="$clip_json"
+          (
+            sleep 0.16
+            if [[ -r "$BAR_DROP_TOKEN" && "$(< "$BAR_DROP_TOKEN")" == "$btok" ]]; then
+              "$SCRIPTS/popup.sh" open-clip "$drop_tab" >/dev/null 2>&1 || true
+            fi
+            sleep 0.36
+            if [[ -r "$BAR_DROP_TOKEN" && "$(< "$BAR_DROP_TOKEN")" == "$btok" ]]; then
+              rm -f "$BAR_DROP_TOKEN"
+              eww_cmd update clip_bar_drop=false
+            fi
+          ) </dev/null >/dev/null 2>&1 &
+        else
+          eww_cmd update \
+            clip_tab="$drop_tab" \
+            clip_dropped_id="$drop_id" \
+            clip_drop_label="$drop_label" \
+            clip_drop_active=true \
+            clip_data="$clip_json"
+        fi
+        (
+          sleep 1.45
+          if [[ -r "$CLIP_DROP_TOKEN" && "$(< "$CLIP_DROP_TOKEN")" == "$tok" ]]; then
+            rm -f "$CLIP_DROP_TOKEN"
+            eww_cmd update clip_drop_active=false clip_dropped_id=""
+          fi
+        ) </dev/null >/dev/null 2>&1 &
+      fi
     fi
     ;;
   snap)

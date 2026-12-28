@@ -161,20 +161,26 @@
       (label :class "bar-notif-icon" :valign "center" :text {notif.icon})
       (label :class "bar-notif-text" :valign "center" :show-truncated false :markup {notif.markup}))))
 
+(defwidget bar_drop_pill []
+  (box :class "bar-drop-pill" :orientation "h" :space-evenly false :spacing 6 :valign "center" :halign "center"
+    (label :class "bar-drop-pill-icon" :valign "center" :text "󰅍")
+    (label :class "bar-drop-pill-text" :valign "center" :show-truncated false :text clip_drop_label)))
+
 (defwidget notch_bar []
   (eventbox
     :class "notch-hover-wrap"
     :onhover "~/.config/eww/scripts/popup.sh hover-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh hover-leave"
     :onscroll "~/.config/eww/scripts/popup.sh clip-scroll {}"
+    :ondropped "~/.config/eww/scripts/clipboard.sh bar-drop '{}'"
     (box :class {launcher_active || pm_active ? "notch-outer style-${bar_style} launcher-away" : "notch-outer style-${bar_style}"} :orientation "h" :space-evenly false :valign "start"
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
-      (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : (bar_expanded ? "notch-body style-${bar_style} theme-${bar_theme} expanded" : "notch-body style-${bar_style} theme-${bar_theme}")}
+      (box :class {clip_bar_drop ? (bar_expanded ? "notch-body style-${bar_style} theme-${bar_theme} expanded has-clip-drop" : "notch-body style-${bar_style} theme-${bar_theme} has-clip-drop") : (notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : (bar_expanded ? "notch-body style-${bar_style} theme-${bar_theme} expanded" : "notch-body style-${bar_style} theme-${bar_theme}"))}
            :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}
            :orientation "h" :space-evenly false :valign "center" :halign "center"
         ;; Left wing: single-pass 175ms glide outward from center clock
         (revealer
-          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
+          :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && bar_expanded}
           :transition "slideright"
           :duration "175ms"
           :valign "center"
@@ -182,26 +188,26 @@
         ;; Center slot: Dynamic Island width morph + fast-out/bloom-in swap (no text collision)
         ;; Expanded -> always Clock; Collapsed while playing -> 10s Song <-> 0.3s Time peek
         (revealer
-          :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
+          :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && (bar_expanded || !media.notch_show_song)}
           :transition "slideright"
-          :duration {bar_expanded ? "175ms" : "90ms"}
+          :duration {bar_expanded ? "0ms" : "90ms"}
           :valign "center"
           :halign "center"
           (revealer
-            :reveal {!notif.clock_hidden && !notif.active && (bar_expanded || !media.notch_show_song)}
+            :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && (bar_expanded || !media.notch_show_song)}
             :transition "crossfade"
-            :duration {bar_expanded ? "0ms" : (!media.notch_show_song ? "95ms" : "35ms")}
+            :duration {bar_expanded ? "140ms" : (!media.notch_show_song ? "95ms" : "35ms")}
             :valign "center"
             :halign "center"
             (bar_clock)))
         (revealer
-          :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
+          :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && !bar_expanded && media.notch_show_song}
           :transition "slideleft"
           :duration "105ms"
           :valign "center"
           :halign "center"
           (revealer
-            :reveal {!notif.clock_hidden && !notif.active && !bar_expanded && media.notch_show_song}
+            :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && !bar_expanded && media.notch_show_song}
             :transition "crossfade"
             :duration {(!bar_expanded && media.notch_show_song) ? "105ms" : "35ms"}
             :valign "center"
@@ -209,11 +215,18 @@
             (bar_notch_song)))
         ;; Right wing: single-pass 175ms glide outward from center clock
         (revealer
-          :reveal {!notif.clock_hidden && !notif.active && bar_expanded}
+          :reveal {!notif.clock_hidden && !notif.active && !clip_bar_drop && bar_expanded}
           :transition "slideleft"
           :duration "175ms"
           :valign "center"
           (bar_right))
+        (revealer
+          :reveal {!notif.active && clip_bar_drop}
+          :transition "crossfade"
+          :duration {clip_bar_drop ? "145ms" : "95ms"}
+          :valign "center"
+          :halign "center"
+          (bar_drop_pill))
         (revealer
           :reveal {notif.active}
           :transition "slideright"
