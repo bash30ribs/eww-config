@@ -21,23 +21,28 @@
 (defwidget bar_media_pill []
   (revealer
     :reveal {media.pill_active}
-    :transition "crossfade"
-    :duration "160ms"
+    :transition "slideright"
+    :duration "150ms"
     :valign "center"
-    (eventbox
+    (revealer
+      :reveal {media.pill_active}
+      :transition "crossfade"
+      :duration "150ms"
       :valign "center"
-      :cursor "pointer"
-      :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
-      :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
-      :onclick "~/.config/eww/scripts/popup.sh toggle media"
-      :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
-      :onrightclick "~/.config/eww/scripts/media.sh next"
-      :timeout "1s"
-      (box :class {active_popup == "media" ? (media.playing ? "bar-media-slot playing active-popup" : "bar-media-slot paused active-popup") : (media.playing ? "bar-media-slot playing" : "bar-media-slot paused")} :orientation "h" :space-evenly false :valign "center"
-        (box :style "min-width: 18px;")
-        (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
-          :halign "start" :valign "center" :show-truncated false
-          :markup {media.title_markup})))))
+      (eventbox
+        :valign "center"
+        :cursor "pointer"
+        :onhover "~/.config/eww/scripts/popup.sh media-hover-enter"
+        :onhoverlost "~/.config/eww/scripts/popup.sh media-hover-leave"
+        :onclick "~/.config/eww/scripts/popup.sh toggle media"
+        :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
+        :onrightclick "~/.config/eww/scripts/media.sh next"
+        :timeout "1s"
+        (box :class {active_popup == "media" ? (media.playing ? "bar-media-slot playing active-popup" : "bar-media-slot paused active-popup") : (media.playing ? "bar-media-slot playing" : "bar-media-slot paused")} :orientation "h" :space-evenly false :valign "center"
+          (box :style "min-width: 18px;")
+          (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
+            :halign "start" :valign "center" :show-truncated false
+            :markup {media.title_markup}))))))
 
 ;; Compact song view for the collapsed notch (progressively colored lyric-sweep title only)
 (defwidget bar_notch_song []
@@ -57,16 +62,17 @@
 (defwidget bar_left []
   (box :class "bar-section bar-left bar-wing" :orientation "h" :space-evenly false :spacing 0 :valign "center"
     (bar_workspaces)
-    (revealer :reveal {active_win.submap != ""} :transition "crossfade" :duration "160ms" :valign "center"
+    (revealer :reveal {active_win.submap != ""} :transition "slideright" :duration "150ms" :valign "center"
       (box :orientation "h" :space-evenly false :valign "center"
         (box :style "min-width: 18px;")
         (box :class "bar-submap-pill" :valign "center"
           (label :class "bar-submap-text" :valign "center" :text {active_win.submap}))))
     (bar_media_pill)
-    (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "crossfade" :duration "160ms" :valign "center"
-      (box :orientation "h" :space-evenly false :valign "center"
-        (box :style "min-width: 18px;")
-        (label :class "bar-win-title" :valign "center" :show-truncated false :text {active_win.title})))))
+    (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "slideright" :duration "150ms" :valign "center"
+      (revealer :reveal {!media.pill_active && active_win.submap == "" && active_win.has_title} :transition "crossfade" :duration "150ms" :valign "center"
+        (box :orientation "h" :space-evenly false :valign "center"
+          (box :style "min-width: 18px;")
+          (label :class "bar-win-title" :valign "center" :show-truncated false :text {active_win.title}))))))
 
 (defwidget bar_clock []
   (button
@@ -222,11 +228,17 @@
           (bar_right))
         (revealer
           :reveal {!notif.active && clip_bar_drop}
-          :transition "crossfade"
-          :duration {clip_bar_drop ? "145ms" : "95ms"}
+          :transition "slideright"
+          :duration {clip_bar_drop ? "150ms" : "95ms"}
           :valign "center"
           :halign "center"
-          (bar_drop_pill))
+          (revealer
+            :reveal {!notif.active && clip_bar_drop}
+            :transition "crossfade"
+            :duration {clip_bar_drop ? "145ms" : "95ms"}
+            :valign "center"
+            :halign "center"
+            (bar_drop_pill)))
         (revealer
           :reveal {notif.active}
           :transition "slideright"
