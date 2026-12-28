@@ -3,11 +3,11 @@
 ;; ============================================================================
 
 (defwidget network_popup []
-  (box :class "popup-card theme-${bar_theme}"
+  (box :class {popup_revealed == "network" ? "popup-card theme-${bar_theme} revealed" : "popup-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header + QR Share + Scan + Toggle
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -33,7 +33,7 @@
               (label :text {network.enabled ? "On" : "Off"}))))))
 
     ;; Fold 2: QR Card / Password Prompt / Error Banner + DNS Switcher
-    (revealer :reveal {popup_fold >= 2 && (wifi_qr_open || wifi_selected != "" || wifi_error != "" || network.enabled)} :transition "slidedown" :duration "125ms"
+    (revealer :reveal {popup_fold >= 2 && (wifi_qr_open || wifi_selected != "" || wifi_error != "" || network.enabled)} :transition "slideup" :duration "125ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
         (box :class "wifi-qr-card" :visible {wifi_qr_open && wifi_qr_path != ""} :orientation "v" :space-evenly false :spacing 6 :halign "center"
           (for qrp in {wifi_qr_path != "" ? [wifi_qr_path] : []}
@@ -74,7 +74,7 @@
             :onclick "~/.config/eww/scripts/network.sh dns Google &" "Google"))))
 
     ;; Fold 3: Divider + Known / Available / Previously Connected Lists
-    (revealer :reveal {popup_fold >= 3 && (network.enabled || network.offline_count > 0)} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 3 && (network.enabled || network.offline_count > 0)} :transition "slideup" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8 :style "padding-top: 10px;"
         (box :class "divider")
 
@@ -135,7 +135,7 @@
               (label :class "section-label" :halign "start" :text "PREVIOUSLY CONNECTED (${network.offline_count})")
               (box)
               (label :class "net-chev" :halign "end" :text {wifi_offline_open ? "󰅃" : "󰅀"})))
-          (revealer :reveal wifi_offline_open :transition "slidedown" :duration "140ms"
+          (revealer :reveal wifi_offline_open :transition "slideup" :duration "140ms"
             (scroll :vscroll true :hscroll false :class "net-scroll-offline"
                     :style "min-height: ${network.offline_count > 3 ? 124 : network.offline_count * 40}px;"
               (box :orientation "v" :space-evenly false :spacing 2
@@ -159,7 +159,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "network"} :transition "slidedown" :duration {popup_revealed == "network" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "network"} :transition "slideup" :duration {popup_revealed == "network" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
-        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (box :class {popup_revealed == "network" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (network_popup)))))

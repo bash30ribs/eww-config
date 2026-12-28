@@ -3,10 +3,10 @@
 ;; ============================================================================
 
 (defwidget keybinds_popup []
-  (box :class "popup-card kb-card theme-${bar_theme}"
+  (box :class {popup_revealed == "keybinds" ? "popup-card kb-card theme-${bar_theme} revealed" : "popup-card kb-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8
         (centerbox :orientation "h"
           (box :orientation "h" :space-evenly false :spacing 8 :halign "start" :valign "center"
@@ -17,7 +17,7 @@
             :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))
         (box :class "divider")))
 
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :style "padding-top: 10px;"
         (scroll :vscroll true :hscroll false :class "kb-scroll"
           (box :orientation "v" :space-evenly false :spacing 12
@@ -38,6 +38,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "keybinds"} :transition "slidedown" :duration {popup_revealed == "keybinds" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "keybinds"} :transition "slideup" :duration {popup_revealed == "keybinds" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
+        (box :class {popup_revealed == "keybinds" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "center")
         (keybinds_popup)))))

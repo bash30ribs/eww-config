@@ -3,11 +3,11 @@
 ;; ============================================================================
 
 (defwidget audio_popup []
-  (box :class "popup-card theme-${bar_theme}"
+  (box :class {popup_revealed == "audio" ? "popup-card theme-${bar_theme} revealed" : "popup-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -17,7 +17,7 @@
           (label :class "big-pct" :halign "end" :valign "center" :text "${audio.vol}%"))))
 
     ;; Fold 2: Volume Slider + Mute Toggle
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "125ms"
       (box :class "fold-band" :orientation "h" :space-evenly false :spacing 10 :style "padding-top: 12px;"
         (button :class {audio.muted ? "icon-toggle active" : "icon-toggle"}
           :onclick "~/.config/eww/scripts/audio.sh mute"
@@ -26,7 +26,7 @@
           :onchange "~/.config/eww/scripts/audio.sh set {}")))
 
     ;; Fold 3: Mic Input Row + Active Stream Badge + Anti-AGC Lock
-    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 3} :transition "slideup" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -47,7 +47,7 @@
           :onchange "~/.config/eww/scripts/audio.sh set-mic {}")))
 
     ;; Fold 4: Output Sinks & Input Microphones
-    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "145ms"
+    (revealer :reveal {popup_fold >= 4} :transition "slideup" :duration "145ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 12px;"
         (box :class "divider")
         (box :orientation "v" :space-evenly false :spacing 4 :style "padding-top: 4px;"
@@ -76,7 +76,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "audio"} :transition "slidedown" :duration {popup_revealed == "audio" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "audio"} :transition "slideup" :duration {popup_revealed == "audio" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
-        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (box :class {popup_revealed == "audio" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (audio_popup)))))

@@ -5,12 +5,20 @@
 }
 
 .popup-origin-tip {
-  min-width: 32px;
+  min-width: 10px;
   min-height: 3px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.88);
   margin-top: 2px;
   margin-bottom: 3px;
+  opacity: 0.0;
+  transition: min-width 155ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 115ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.active {
+    min-width: 42px;
+    opacity: 1.0;
+  }
 }
 
 .popup-card {
@@ -21,6 +29,19 @@
   border-radius: 14px;
   padding: 14px;
   margin-top: 0px;
+
+  &:not(.launcher-card):not(.pm-shell) {
+    opacity: 0.0;
+    transition: opacity 115ms cubic-bezier(0.4, 0, 0.2, 1),
+                margin-top 135ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    &.revealed {
+      opacity: 1.0;
+      margin-top: 2px;
+      transition: opacity 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                  margin-top 175ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
 }
 
 .fold-band {

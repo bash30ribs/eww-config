@@ -3,7 +3,7 @@
 ;; ============================================================================
 
 (defwidget media_popup []
-  (box :class "popup-card media-card theme-${bar_theme}"
+  (box :class {popup_revealed == "media" ? "popup-card media-card theme-${bar_theme} revealed" : "popup-card media-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     (box :visible {!media.active} :orientation "v" :space-evenly false :spacing 4 :halign "center"
@@ -11,7 +11,7 @@
 
     (box :visible {media.active} :orientation "v" :space-evenly false :spacing 0
       ;; Fold 1: Art + Song Name + Multi-Player Switcher
-      (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+      (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
         (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8
           (box :orientation "h" :space-evenly false :spacing 12 :valign "center"
             (box :class "media-art"
@@ -28,7 +28,7 @@
                 (label :text "${p.glyph} ${p.label}"))))))
 
       ;; Fold 2: Progress scrubber + timestamps
-      (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
+      (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "125ms"
         (box :class "fold-band" :orientation "v" :space-evenly false :spacing 4 :style "padding-top: 12px;"
           (scale :class "mono-scale media-scale" :hexpand true :min 0 :max 100 :value {media.pct}
             :css "highlight { background-color: ${media.accent}; }"
@@ -39,7 +39,7 @@
             (label :class "meta-text" :halign "end" :text {media.len_str}))))
 
       ;; Fold 3: Playback Controls
-      (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
+      (revealer :reveal {popup_fold >= 3} :transition "slideup" :duration "135ms"
         (box :class "fold-band" :orientation "h" :space-evenly false :spacing 14 :halign "center" :valign "center" :style "padding-top: 12px;"
           (button :class "media-btn" :tooltip "Previous" :timeout "2s"
             :onclick "~/.config/eww/scripts/media.sh prev" "󰒮")
@@ -58,7 +58,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "media"} :transition "slidedown" :duration {popup_revealed == "media" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "media"} :transition "slideup" :duration {popup_revealed == "media" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
-        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (box :class {popup_revealed == "media" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (media_popup)))))

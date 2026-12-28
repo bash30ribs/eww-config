@@ -5,11 +5,11 @@
 ;; ============================================================================
 
 (defwidget clipboard_popup []
-  (box :class "popup-card clip-card theme-${bar_theme}"
+  (box :class {popup_revealed == "clipboard" ? "popup-card clip-card theme-${bar_theme} revealed" : "popup-card clip-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 10
     ;; Header: 3-Stage Tabs + Expanding Search + Safer Clear + Quick Actions
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (centerbox :orientation "h"
       (box :class "seg-track" :orientation "h" :space-evenly false :spacing 2 :halign "start"
         (button :class {clip_tab == "image" ? "seg-btn active" : "seg-btn"}
@@ -49,7 +49,7 @@
           :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
 
     ;; Fold 2: Content Shelf
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "135ms"
       (box :orientation "v" :space-evenly false :spacing 0
     ;; Stage 1: Screenshots (Horizontal thumbnail shelf)
     (box :visible {clip_tab == "image"} :orientation "v" :space-evenly false
@@ -144,5 +144,7 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
-    (revealer :reveal {popup_revealed == "clipboard"} :transition "slidedown" :duration {popup_revealed == "clipboard" ? "200ms" : "180ms"}
-      (clipboard_popup))))
+    (revealer :reveal {popup_revealed == "clipboard"} :transition "slideup" :duration {popup_revealed == "clipboard" ? "200ms" : "180ms"}
+      (box :orientation "v" :space-evenly false
+        (box :class {popup_revealed == "clipboard" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "center")
+        (clipboard_popup)))))

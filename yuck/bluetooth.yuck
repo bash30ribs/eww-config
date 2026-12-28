@@ -3,11 +3,11 @@
 ;; ============================================================================
 
 (defwidget bluetooth_popup []
-  (box :class "popup-card theme-${bar_theme}"
+  (box :class {popup_revealed == "bluetooth" ? "popup-card theme-${bar_theme} revealed" : "popup-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header + Scan + Toggle
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -28,7 +28,7 @@
               (label :text {bluetooth.powered ? "On" : "Off"}))))))
 
     ;; Fold 2: Divider + Paired Devices List
-    (revealer :reveal {popup_fold >= 2 && bluetooth.powered} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 2 && bluetooth.powered} :transition "slideup" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 10px;"
         (box :class "divider")
         (box :orientation "v" :space-evenly false :spacing 4
@@ -56,7 +56,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "bluetooth"} :transition "slidedown" :duration {popup_revealed == "bluetooth" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "bluetooth"} :transition "slideup" :duration {popup_revealed == "bluetooth" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
-        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (box :class {popup_revealed == "bluetooth" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (bluetooth_popup)))))

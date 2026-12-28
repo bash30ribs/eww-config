@@ -21,8 +21,8 @@
 (defwidget bar_media_pill []
   (revealer
     :reveal {media.pill_active}
-    :transition "none"
-    :duration "0ms"
+    :transition "crossfade"
+    :duration "160ms"
     :valign "center"
     (eventbox
       :valign "center"
@@ -33,7 +33,7 @@
       :onmiddleclick "~/.config/eww/scripts/media.sh toggle"
       :onrightclick "~/.config/eww/scripts/media.sh next"
       :timeout "1s"
-      (box :class {media.playing ? "bar-media-slot playing" : "bar-media-slot paused"} :orientation "h" :space-evenly false :valign "center"
+      (box :class {active_popup == "media" ? (media.playing ? "bar-media-slot playing active-popup" : "bar-media-slot paused active-popup") : (media.playing ? "bar-media-slot playing" : "bar-media-slot paused")} :orientation "h" :space-evenly false :valign "center"
         (box :style "min-width: 18px;")
         (label :class {media.playing ? "bar-media-text playing" : "bar-media-text paused"}
           :halign "start" :valign "center" :show-truncated false
@@ -55,7 +55,7 @@
         :markup {media.title_markup}))))
 
 (defwidget bar_left []
-  (box :class "bar-section bar-left" :orientation "h" :space-evenly false :spacing 0 :valign "center"
+  (box :class "bar-section bar-left bar-wing" :orientation "h" :space-evenly false :spacing 0 :valign "center"
     (bar_workspaces)
     (revealer :reveal {active_win.submap != ""} :transition "crossfade" :duration "160ms" :valign "center"
       (box :orientation "h" :space-evenly false :valign "center"
@@ -76,16 +76,17 @@
     :tooltip "Calendar & Date"
     :onclick "~/.config/eww/scripts/popup.sh toggle calendar"
     (box :class {bar_expanded ? "bar-clock-inner expanded" : "bar-clock-inner"} :orientation "h" :space-evenly false :valign "center"
-      (revealer :reveal bar_expanded :transition "slideleft" :duration "175ms" :valign "center"
-        (label :class "bar-day" :valign "center" :show-truncated false :text "${time_day} "))
+      (revealer :reveal bar_expanded :transition "slideright" :duration "170ms" :valign "center"
+        (box :class "bar-wing" :space-evenly false :valign "center"
+          (label :class "bar-day" :valign "center" :show-truncated false :text time_day)))
       (label :class "bar-time" :valign "center" :show-truncated false :text time_hm))))
 
 (defwidget bar_right []
-  (box :class "bar-section bar-right" :orientation "h" :space-evenly false :spacing 14 :valign "center"
+  (box :class "bar-section bar-right bar-wing" :orientation "h" :space-evenly false :spacing 14 :valign "center"
     ;; Bluetooth (icon only)
     (button
       :valign "center"
-      :class {bluetooth.powered ? (bluetooth.connected > 0 ? "bar-btn on" : "bar-btn") : "bar-btn dim"}
+      :class {active_popup == "bluetooth" ? "bar-btn on active-popup" : (bluetooth.powered ? (bluetooth.connected > 0 ? "bar-btn on" : "bar-btn") : "bar-btn dim")}
       :timeout "1s"
       :tooltip {bluetooth.powered ? "Bluetooth (${bluetooth.connected} connected)" : "Bluetooth (Off)"}
       :onclick "~/.config/eww/scripts/popup.sh toggle bluetooth"
@@ -94,7 +95,7 @@
     ;; Network / Wi-Fi (icon only)
     (button
       :valign "center"
-      :class {network.connected ? "bar-btn on" : (network.enabled ? "bar-btn" : "bar-btn dim")}
+      :class {active_popup == "network" ? "bar-btn on active-popup" : (network.connected ? "bar-btn on" : (network.enabled ? "bar-btn" : "bar-btn dim"))}
       :timeout "1s"
       :tooltip {network.connected ? "Wi-Fi: ${network.ssid} (${network.signal}%)" : (network.enabled ? "Wi-Fi (Disconnected)" : "Wi-Fi (Off)")}
       :onclick "~/.config/eww/scripts/popup.sh toggle network"
@@ -103,7 +104,7 @@
     ;; Audio (slashed speaker + dimmed % when muted; subtle mic live dot when capturing)
     (button
       :valign "center"
-      :class {audio.muted ? "bar-btn dim muted" : "bar-btn on"}
+      :class {active_popup == "audio" ? "bar-btn on active-popup" : (audio.muted ? "bar-btn dim muted" : "bar-btn on")}
       :timeout "1s"
       :tooltip {audio.mic_in_use ? "Volume · Mic active: ${audio.mic_app} (Right-click mute)" : "Volume (Right-click mute)"}
       :onclick "~/.config/eww/scripts/popup.sh toggle audio"
@@ -116,7 +117,7 @@
     ;; Display
     (button
       :valign "center"
-      :class {active_popup == "brightness" ? "bar-btn on" : "bar-btn"}
+      :class {active_popup == "brightness" ? "bar-btn on active-popup" : "bar-btn"}
       :timeout "1s"
       :tooltip "Display: ${brightness.pct}% · ${brightness.hz}Hz"
       :onclick "~/.config/eww/scripts/popup.sh toggle brightness"
@@ -125,7 +126,7 @@
     ;; Battery (with subtle low / critical / charging / AC-hold states)
     (button
       :valign "center"
-      :class {battery.level == "crit" ? "bar-btn bat-crit" : (battery.level == "low" ? "bar-btn bat-low" : (battery.level == "charging" ? "bar-btn bat-chg" : (battery.level == "plugged" ? "bar-btn bat-plugged" : (active_popup == "battery" ? "bar-btn on" : "bar-btn"))))}
+      :class {active_popup == "battery" ? "bar-btn on active-popup" : (battery.level == "crit" ? "bar-btn bat-crit" : (battery.level == "low" ? "bar-btn bat-low" : (battery.level == "charging" ? "bar-btn bat-chg" : (battery.level == "plugged" ? "bar-btn bat-plugged" : "bar-btn"))))}
       :timeout "1s"
       :tooltip "Battery: ${battery.pct}% (${battery.status_label})"
       :onclick "~/.config/eww/scripts/popup.sh toggle battery"
@@ -137,7 +138,7 @@
     ;; System / Control Center (right-click = Turbo toggle)
     (button
       :valign "center"
-      :class {active_popup == "cc" ? "bar-btn on" : "bar-btn"}
+      :class {active_popup == "cc" ? "bar-btn on active-popup" : "bar-btn"}
       :timeout "1s"
       :tooltip "System Controls (Right-click Turbo)"
       :onclick "~/.config/eww/scripts/popup.sh toggle cc"
@@ -168,7 +169,7 @@
     :onscroll "~/.config/eww/scripts/popup.sh clip-scroll {}"
     (box :class {launcher_active || pm_active ? "notch-outer style-${bar_style} launcher-away" : "notch-outer style-${bar_style}"} :orientation "h" :space-evenly false :valign "start"
       (image :class "notch-ear" :valign "start" :visible {bar_style != "island"} :path "./assets/ear-left.svg")
-      (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : "notch-body style-${bar_style} theme-${bar_theme}"}
+      (box :class {notif.active ? "notch-body style-${bar_style} theme-${bar_theme} has-notif" : (bar_expanded ? "notch-body style-${bar_style} theme-${bar_theme} expanded" : "notch-body style-${bar_style} theme-${bar_theme}")}
            :style {bar_theme == "wall" ? "background-color: ${wall_notch};" : ""}
            :orientation "h" :space-evenly false :valign "center" :halign "center"
         ;; Left wing: single-pass 175ms glide outward from center clock

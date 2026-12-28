@@ -88,11 +88,18 @@
 .bar-media-slot {
   background-color: transparent;
   border: none;
-  padding: 0;
-  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 8px;
+  padding: 2px 6px;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 140ms ease;
 
   &.paused {
     opacity: 0.72;
+  }
+
+  &.active-popup {
+    opacity: 1.0;
+    background-color: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -164,21 +171,35 @@
   padding-left: 0;
 }
 
+.bar-wing {
+  opacity: 0.0;
+  transition: opacity 95ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.notch-body.expanded .bar-wing {
+  opacity: 1.0;
+  transition: opacity 155ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .bar-clock {
   color: $fg-primary;
   font-size: 13px;
   font-weight: 500;
   background-color: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 0;
   min-width: 0;
   min-height: 0;
-  transition: color 140ms ease;
+  transition: color 140ms ease, background-color 140ms ease;
 
-  &:hover,
+  &:hover {
+    color: #ffffff;
+  }
+
   &.active {
     color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -189,6 +210,10 @@
   &.expanded {
     padding: 0 18px;
   }
+}
+
+.bar-day {
+  margin-right: 4px;
 }
 
 .bar-day,
@@ -244,6 +269,11 @@
   &:hover {
     color: #ffffff;
     background-color: rgba(255, 255, 255, 0.09);
+  }
+
+  &.active-popup {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.16);
   }
 
   &:active {

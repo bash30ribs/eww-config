@@ -99,13 +99,21 @@ run_fold_cascade() {
   echo "$tok" > "$FOLD_TOKEN"
   (
     exec 8>&-
-    # Let GTK3 paint frame 0 collapsed flush under the origin pill, then roll out
-    # in one continuous GPU-smooth sweep (zero jerky multi-step height thrashing).
+    _alive() { [[ -r "$FOLD_TOKEN" && "$(< "$FOLD_TOKEN")" == "$tok" ]]; }
+    # Paint frame 0 collapsed beneath the clicked bar pill, then stagger fold 1->4
+    # briskly so the rolling carpet unfolds top-to-bottom within ~250ms.
+    sleep 0.008
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=1 >/dev/null 2>&1 || exit 0
     sleep 0.012
-    if [[ ! -r "$FOLD_TOKEN" || "$(< "$FOLD_TOKEN")" != "$tok" ]]; then
-      exit 0
-    fi
-    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_revealed="$name" popup_fold=4 >/dev/null 2>&1 || exit 0
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=2 >/dev/null 2>&1 || exit 0
+    sleep 0.012
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=3 >/dev/null 2>&1 || exit 0
+    sleep 0.012
+    _alive || exit 0
+    timeout 0.8 eww --config "$EWW_CFG" --no-daemonize update popup_fold=4 >/dev/null 2>&1 || exit 0
   ) </dev/null >/dev/null 2>&1 &
 }
 
@@ -422,7 +430,7 @@ retract_and_close_async() {
   eww_cmd update popup_fold=0 popup_revealed=""
   (
     exec 8>&-
-    sleep 0.16
+    sleep 0.195
     if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
       force_lock
       if [[ -r "$RETRACT_TOKEN" && "$(< "$RETRACT_TOKEN")" == "$tok" ]]; then
@@ -470,17 +478,19 @@ popup_width() {
 
 calc_popup_pos() {
   local name="$1"
-  local w mon_w cx cy pos_x pos_y
+  local w mon_w cx cy pos_x pos_y cur_bs
   w=$(popup_width "$name")
+  cur_bs=""
+  [[ -r "$EWW_CFG/bar-style" ]] && cur_bs=$(tr -d '[:space:]' < "$EWW_CFG/bar-style" 2>/dev/null || echo "")
   case "$name" in
     launcher)
       pos_y=0
       ;;
     snip)
-      pos_y=46
+      [[ "$cur_bs" == "compact" ]] && pos_y=36 || pos_y=40
       ;;
     *)
-      pos_y=36
+      [[ "$cur_bs" == "compact" ]] && pos_y=31 || pos_y=36
       ;;
   esac
   read -r mon_w cx cy < <(
@@ -532,7 +542,7 @@ schedule_popup_close() {
     with_lock
     if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
       rm -f "$POPUP_TOKEN"
-      close_all_now ""
+      retract_and_close_async
     fi
   ) </dev/null >/dev/null 2>&1 &
 }

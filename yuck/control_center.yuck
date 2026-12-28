@@ -3,11 +3,11 @@
 ;; ============================================================================
 
 (defwidget cc_popup []
-  (box :class "popup-card cc-card theme-${bar_theme}"
+  (box :class {popup_revealed == "cc" ? "popup-card cc-card theme-${bar_theme} revealed" : "popup-card cc-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
        :orientation "v" :space-evenly false :spacing 0
     ;; Fold 1: Header + Power Profile Switcher
-    (revealer :reveal {popup_fold >= 1} :transition "slidedown" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10
         (centerbox :orientation "h"
           (box :orientation "v" :space-evenly false :halign "start"
@@ -24,7 +24,7 @@
             :onclick "~/.config/eww/scripts/sysinfo.sh profile performance" "Turbo"))))
 
     ;; Fold 2: Metrics Strip + Peak Sparkline + GPU/Fan Telemetry
-    (revealer :reveal {popup_fold >= 2} :transition "slidedown" :duration "125ms"
+    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "125ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 8 :style "padding-top: 11px;"
         (box :class "metrics-strip" :orientation "h" :space-evenly false
           (box :class "metric-col" :orientation "v" :hexpand true :space-evenly false :spacing 4
@@ -56,7 +56,7 @@
         (box :class "divider")))
 
     ;; Fold 3: 2x3 Quick Toggles
-    (revealer :reveal {popup_fold >= 3} :transition "slidedown" :duration "135ms"
+    (revealer :reveal {popup_fold >= 3} :transition "slideup" :duration "135ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 6 :style "padding-top: 11px;"
         (box :orientation "h" :space-evenly true :spacing 6
           (button :class {sysinfo.dnd ? "cc-toggle active" : "cc-toggle"}
@@ -81,7 +81,7 @@
             (label :text "󰄀  Snip")))))
 
     ;; Fold 4: Bar Style, Theme Switcher & Action Row
-    (revealer :reveal {popup_fold >= 4} :transition "slidedown" :duration "145ms"
+    (revealer :reveal {popup_fold >= 4} :transition "slideup" :duration "145ms"
       (box :class "fold-band" :orientation "v" :space-evenly false :spacing 10 :style "padding-top: 11px;"
         (box :orientation "v" :space-evenly false :spacing 6
           (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
@@ -120,7 +120,7 @@
   (eventbox
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
-    (revealer :reveal {popup_revealed == "cc"} :transition "slidedown" :duration {popup_revealed == "cc" ? "200ms" : "180ms"}
+    (revealer :reveal {popup_revealed == "cc"} :transition "slideup" :duration {popup_revealed == "cc" ? "200ms" : "180ms"}
       (box :orientation "v" :space-evenly false
-        (box :class "popup-origin-tip" :halign "start" :style "margin-left: ${popup_origin_x}px;")
+        (box :class {popup_revealed == "cc" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "start" :style "margin-left: ${popup_origin_x}px;")
         (cc_popup)))))
