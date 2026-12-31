@@ -18,6 +18,7 @@ HISTORY="${XDG_STATE_HOME:-$HOME/.local/state}/qdeck/clipboard/history.json"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 QUERY_FILE="$STATE_DIR/eww-clip-query"
 FILTER_FILE="$STATE_DIR/eww-clip-filter"
+DATA_CACHE="$STATE_DIR/eww-clip-data.json"
 CLEAR_ARM_TOKEN="$STATE_DIR/eww-clip-clear-arm"
 CLIP_DROP_TOKEN="$STATE_DIR/eww-clip-drop-tok"
 BAR_DROP_TOKEN="$STATE_DIR/eww-clip-bar-drop-tok"
@@ -123,6 +124,7 @@ ordered = [x for x in items if isinstance(x, dict) and x.get("pinned")] + [
 images = []
 texts = []
 files = []
+seen_ids = set()
 img_count = 0
 txt_count = 0
 file_count = 0
@@ -130,6 +132,10 @@ file_count = 0
 for it in ordered:
     t = it.get("type", "text")
     iid = str(it.get("id") or "")
+    if iid and iid in seen_ids:
+        continue
+    if iid:
+        seen_ids.add(iid)
     pinned = bool(it.get("pinned", False))
     if filt == "pinned" and not pinned:
         continue
@@ -217,7 +223,13 @@ PY
 }
 
 push_data() {
-  eww_cmd update clip_data="$(render_json)"
+  local payload eww_pid reload_mark
+  payload="$(render_json)"
+  printf '%s' "$payload" > "${DATA_CACHE}.tmp" && mv -f "${DATA_CACHE}.tmp" "$DATA_CACHE" || true
+  eww_cmd update clip_data="$payload"
+  eww_pid=$(pgrep -x eww 2>/dev/null | head -n1 || echo "")
+  reload_mark=$(grep -c "Reloading windows" /tmp/eww-daemon.log 2>/dev/null || echo "0")
+  printf '%s:%s:%s' "$eww_pid" "$reload_mark" "$(stat -c '%Y:%s' "$DATA_CACHE" 2>/dev/null || echo "")" > "$STATE_DIR/eww-clip-pushed-sig" || true
 }
 
 cmd="${1:-get}"
@@ -440,6 +452,7 @@ PY
         tok="$$:$(date +%s%N)"
         echo "$tok" > "$CLIP_DROP_TOKEN"
         clip_json=$(render_json)
+        printf '%s' "$clip_json" > "${DATA_CACHE}.tmp" && mv -f "${DATA_CACHE}.tmp" "$DATA_CACHE" || true
         if [[ "$mode" == "bar-drop" ]]; then
           btok="$$:$(date +%s%N)"
           echo "$btok" > "$BAR_DROP_TOKEN"

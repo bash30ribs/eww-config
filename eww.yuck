@@ -21,6 +21,7 @@
 (defvar clip_search_open false)
 (defvar clip_clear_armed false)
 (defvar clip_drop_active false)
+(defvar clip_drop_stage 0)
 (defvar clip_drop_label "")
 (defvar clip_dropped_id "")
 (defvar clip_bar_drop false)

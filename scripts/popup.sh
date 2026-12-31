@@ -11,6 +11,11 @@ BAR_HOVERED="$STATE_DIR/eww-bar-hovered"
 POPUP_HOVERED="$STATE_DIR/eww-popup-hovered"
 POPUP_LOCK="$STATE_DIR/eww-popup.lock"
 CLIP_SCROLL_STATE="$STATE_DIR/eww-clip-scroll"
+CLIP_DATA_CACHE="$STATE_DIR/eww-clip-data.json"
+CLIP_ANIM_TOKEN="$STATE_DIR/eww-clip-anim-token"
+CLIP_ANIM_PID="$STATE_DIR/eww-clip-anim-pid"
+CLIP_STATE_FILE="$STATE_DIR/eww-clip-state"
+CLIP_LEAVE_CLOSE_SEC="${CLIP_LEAVE_CLOSE_SEC:-3.0}"
 CC_OPEN_FLAG="$STATE_DIR/eww-cc-open"
 MEDIA_OPEN_FLAG="$STATE_DIR/eww-media-open"
 LAUNCHER_OPEN_FLAG="$STATE_DIR/eww-launcher-open"
@@ -33,7 +38,7 @@ CLIP_STEP_TICKS="${CLIP_STEP_TICKS:-4}"
 CLIP_RESET_MS="${CLIP_RESET_MS:-420}"
 CLIP_COOLDOWN_MS="${CLIP_COOLDOWN_MS:-750}"
 AUTO_CLOSE_SEC="${POPUP_AUTO_CLOSE_SEC:-2}"
-ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard popup_media popup_launcher popup_snip popup_notifs popup_keybinds)
+ALL_POPUPS=(popup_calendar popup_cc popup_audio popup_brightness popup_battery popup_network popup_bluetooth popup_clipboard clip_drop_anim popup_media popup_launcher popup_snip popup_notifs popup_keybinds)
 
 with_lock() {
   exec 8>"$POPUP_LOCK"
@@ -141,6 +146,127 @@ kill_pm_anim() {
   fi
 }
 
+kill_clip_anim() {
+  rm -f "$CLIP_ANIM_TOKEN"
+  if [[ -r "$CLIP_ANIM_PID" ]]; then
+    local apid=""
+    IFS= read -r apid < "$CLIP_ANIM_PID" || true
+    if [[ "$apid" =~ ^[0-9]+$ ]] && (( apid != BASHPID )); then
+      kill "$apid" 2>/dev/null || true
+    fi
+    rm -f "$CLIP_ANIM_PID"
+  fi
+}
+
+open_clipboard_seq() {
+  local active="$1" tab="${2:-image}" tok
+  case "$tab" in image|text|file) ;; *) tab="image" ;; esac
+  kill_launcher_anim
+  kill_pm_anim
+  kill_clip_anim
+  tok="$$:$(date +%s%N)"
+  echo "$tok" > "$CLIP_ANIM_TOKEN"
+  echo "opening" > "$CLIP_STATE_FILE"
+  rm -f "$POPUP_HOVERED" "$FOLD_TOKEN" "$RETRACT_TOKEN" "$POPUP_TOKEN" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER"
+  leave_launcher_submap
+  clear_open_flags
+  # Close other popups AND backdrop so drag-out to apps underneath is never blocked
+  close_from_snapshot "$active" "clip_drop_anim" 1 1
+
+  # Only push clip_data if cache changed, daemon restarted, OR eww reloaded since last push.
+  local pushed_sig_file="$STATE_DIR/eww-clip-pushed-sig"
+  local eww_pid="" reload_mark="" cur_sig="" prev_sig="" cached_clip=""
+  eww_pid=$(pgrep -x eww 2>/dev/null | head -n1 || echo "")
+  reload_mark=$(grep -c "Reloading windows" /tmp/eww-daemon.log 2>/dev/null || echo "0")
+  if [[ -r "$CLIP_DATA_CACHE" ]]; then
+    cur_sig="${eww_pid}:${reload_mark}:$(stat -c '%Y:%s' "$CLIP_DATA_CACHE" 2>/dev/null || echo "")"
+    [[ -r "$pushed_sig_file" ]] && prev_sig=$(< "$pushed_sig_file")
+    if [[ "$cur_sig" != "$prev_sig" ]]; then
+      cached_clip=$(< "$CLIP_DATA_CACHE")
+    fi
+  else
+    cached_clip=$("$HOME/.config/eww/scripts/clipboard.sh" get 2>/dev/null || echo "")
+  fi
+  local upd_args=(
+    active_popup="clipboard" popup_revealed="" popup_fold=0
+    clip_tab="$tab" clip_drop_stage=0
+    launcher_active=false launcher_stage=0 launcher_content=false
+    pm_active=false pm_stage=0 pm_content=false
+  )
+  if [[ -n "$cached_clip" ]]; then
+    upd_args+=(clip_data="$cached_clip")
+    [[ -n "$cur_sig" ]] && printf '%s' "$cur_sig" > "$pushed_sig_file" || true
+  fi
+  eww_cmd update "${upd_args[@]}"
+
+  if ! grep -q "^clip_drop_anim:" <<< "$active"; then
+    eww_cmd open clip_drop_anim
+  fi
+
+  (
+    exec 8>&-
+    _check() { [[ -r "$CLIP_ANIM_TOKEN" && "$(< "$CLIP_ANIM_TOKEN")" == "$tok" ]]; }
+    # Stage 1: Notch detaches and drops cleanly with gravity to landing zone
+    sleep 0.010
+    _check || exit 0
+    eww_cmd update clip_drop_stage=1
+    # Stage 2: Capsule blooms proportionally into exact popup_clipboard rectangle
+    sleep 0.145
+    _check || exit 0
+    eww_cmd update clip_drop_stage=2
+    # Open popup_clipboard with content fade-in right as the bloom lands (no blank box stall)
+    sleep 0.165
+    _check || exit 0
+    eww_cmd open popup_clipboard
+    eww_cmd update popup_revealed="clipboard" popup_fold=2
+    echo "open" > "$CLIP_STATE_FILE"
+    sleep 0.025
+    _check || exit 0
+    rm -f "$CLIP_ANIM_TOKEN" "$CLIP_ANIM_PID"
+    eww_cmd close clip_drop_anim
+    eww_cmd update clip_drop_stage=0
+    # Refresh screenshots/timestamps AFTER animation completes so zero IPC hits mid-bloom
+    "$HOME/.config/eww/scripts/clipboard.sh" sync >/dev/null 2>&1 || true
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$CLIP_ANIM_PID"
+}
+
+retract_clip_async() {
+  local tok
+  kill_clip_anim
+  tok="$$:$(date +%s%N)"
+  echo "$tok" > "$CLIP_ANIM_TOKEN"
+  echo "closing" > "$CLIP_STATE_FILE"
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$RETRACT_TOKEN"
+  # Fade content out cleanly inside popup_clipboard first, then swap invisibly to clip_drop_anim
+  eww_cmd update active_popup="" popup_revealed=""
+  (
+    exec 8>&-
+    _check() { [[ -r "$CLIP_ANIM_TOKEN" && "$(< "$CLIP_ANIM_TOKEN")" == "$tok" ]]; }
+    sleep 0.055
+    _check || exit 0
+    eww_cmd update clip_drop_stage=2
+    eww_cmd open clip_drop_anim
+    sleep 0.016
+    _check || exit 0
+    eww_cmd close popup_clipboard
+    eww_cmd update popup_fold=0 clip_drop_stage=3
+    # Stage 3: subtle +5px dip, then Stage 4: squeeze & glide straight UP into top notch
+    sleep 0.060
+    _check || exit 0
+    eww_cmd update clip_drop_stage=4
+    sleep 0.230
+    _check || exit 0
+    force_lock
+    if _check; then
+      rm -f "$CLIP_ANIM_TOKEN" "$CLIP_ANIM_PID" "$CLIP_STATE_FILE"
+      eww_cmd close clip_drop_anim
+      eww_cmd update clip_drop_stage=0
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$CLIP_ANIM_PID"
+}
+
 close_all_now() {
   local active="${1:-}"
   [[ -z "$active" ]] && active=$(eww_query active-windows)
@@ -151,11 +277,12 @@ close_all_now() {
   fi
   kill_launcher_anim
   kill_pm_anim
-  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG"
+  kill_clip_anim
+  rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$MEDIA_HOVER_TOKEN" "$MEDIA_OPEN_BY_HOVER" "$LAUNCHER_OPEN_FLAG" "$LAUNCHER_STATE_FILE" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG" "$CLIP_STATE_FILE"
   leave_launcher_submap
   clear_open_flags
   # Close immediately with zero sleep while holding any lock so backdrop/keys never get stuck.
-  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 launcher_active=false launcher_stage=0 launcher_content=false pm_active=false pm_stage=0 pm_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
+  eww_cmd update active_popup="" popup_revealed="" popup_fold=0 clip_drop_stage=0 launcher_active=false launcher_stage=0 launcher_content=false pm_active=false pm_stage=0 pm_content=false wifi_selected="" wifi_pass="" wifi_error="" wifi_update=false wifi_qr_open=false wifi_qr_path=""
   close_from_snapshot "$active" "" 1 1
   if [[ ! -e "$BAR_HOVERED" ]]; then
     eww_cmd update bar_expanded=false
@@ -468,7 +595,7 @@ popup_width() {
     media)      echo 318 ;;
     network)    echo 324 ;;
     notifs)     echo 360 ;;
-    clipboard)  echo 704 ;;
+    clipboard)  echo 780 ;;
     snip)       echo 344 ;;
     launcher)   echo 560 ;;
     keybinds)   echo 600 ;;
@@ -534,15 +661,20 @@ PY
 }
 
 schedule_popup_close() {
+  local delay="${1:-$AUTO_CLOSE_SEC}"
   local tok="$$:$(date +%s%N)"
   echo "$tok" > "$POPUP_TOKEN"
   (
     exec 8>&-
-    sleep "$AUTO_CLOSE_SEC"
+    sleep "$delay"
     with_lock
     if [[ -r "$POPUP_TOKEN" && "$(< "$POPUP_TOKEN")" == "$tok" && ! -e "$POPUP_HOVERED" ]]; then
       rm -f "$POPUP_TOKEN"
-      retract_and_close_async
+      if [[ -r "$CLIP_STATE_FILE" && "$(< "$CLIP_STATE_FILE")" == "open" ]]; then
+        retract_clip_async
+      else
+        retract_and_close_async
+      fi
     fi
   ) </dev/null >/dev/null 2>&1 &
 }
@@ -573,6 +705,10 @@ open_target_fast() {
   local active="$1" name="$2" target="$3" extra_vars=("${@:4}")
   if [[ "$name" == "launcher" ]]; then
     open_launcher_seq "$active"
+    return
+  fi
+  if [[ "$name" == "clipboard" ]]; then
+    open_clipboard_seq "$active" "image"
     return
   fi
   local pos origin_x
@@ -639,7 +775,11 @@ case "$cmd" in
   popup-leave)
     # Lock-free so hover-lost never blocks or times out
     rm -f "$POPUP_HOVERED"
-    schedule_popup_close
+    if [[ -r "$CLIP_STATE_FILE" && "$(< "$CLIP_STATE_FILE")" == "open" ]]; then
+      schedule_popup_close "$CLIP_LEAVE_CLOSE_SEC"
+    else
+      schedule_popup_close
+    fi
     ;;
   media-hover-enter)
     # Debounce hover preview so brushing past the bar doesn't flash the popup,
@@ -722,6 +862,16 @@ case "$cmd" in
       open_target_fast "$active" "media" "popup_media"
       exit 0
     fi
+    if [[ "$name" == "clipboard" ]]; then
+      cstate="closed"
+      [[ -r "$CLIP_STATE_FILE" ]] && IFS= read -r cstate < "$CLIP_STATE_FILE" || cstate="closed"
+      if grep -q "^popup_clipboard:" <<< "$active" && [[ "$cstate" != "closing" ]]; then
+        retract_clip_async
+      else
+        open_clipboard_seq "$active" "image"
+      fi
+      exit 0
+    fi
     if grep -q "^${target}:" <<< "$active"; then
       rm -f "$MEDIA_HOVER_TOKEN"
       retract_and_close_async
@@ -734,11 +884,12 @@ case "$cmd" in
     case "$tab" in image|text|file) ;; *) tab="image" ;; esac
     with_lock
     active=$(eww_query active-windows)
-    if grep -q "^popup_clipboard:" <<< "$active"; then
+    cstate="closed"
+    [[ -r "$CLIP_STATE_FILE" ]] && IFS= read -r cstate < "$CLIP_STATE_FILE" || cstate="closed"
+    if grep -q "^popup_clipboard:" <<< "$active" && [[ "$cstate" != "closing" ]]; then
       eww_cmd update clip_tab="$tab"
-      schedule_popup_close
     else
-      open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=$tab"
+      open_clipboard_seq "$active" "$tab"
     fi
     ;;
   clip-scroll)
@@ -779,25 +930,21 @@ case "$cmd" in
     [[ -z "$tab" ]] && tab="image"
     if [[ "$dir" == "up" ]]; then
       if (( is_open == 0 )); then
-        open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
+        open_clipboard_seq "$active" "image"
       elif [[ "$tab" == "image" ]]; then
         eww_cmd update clip_tab="text"
-        schedule_popup_close
       elif [[ "$tab" == "text" ]]; then
         eww_cmd update clip_tab="file"
-        schedule_popup_close
       fi
     else
       if (( is_open == 1 )); then
         if [[ "$tab" == "file" ]]; then
           eww_cmd update clip_tab="text"
-          schedule_popup_close
         elif [[ "$tab" == "text" ]]; then
           eww_cmd update clip_tab="image"
-          schedule_popup_close
         else
           rm -f "$POPUP_TOKEN" "$POPUP_HOVERED"
-          close_all_now "$active"
+          retract_clip_async
         fi
       fi
     fi
@@ -809,13 +956,19 @@ case "$cmd" in
     now_ms=$(date +%s%3N)
     last_ms=0
     [[ -r "$STEP_CD" ]] && last_ms=$(< "$STEP_CD" || echo 0)
-    if [[ "$last_ms" =~ ^[0-9]+$ ]] && (( now_ms - last_ms < 550 )); then
+    if [[ "$last_ms" =~ ^[0-9]+$ ]] && (( now_ms - last_ms < 400 )); then
       exit 0
     fi
     echo "$now_ms" > "$STEP_CD"
+    cstate="closed"
+    [[ -r "$CLIP_STATE_FILE" ]] && IFS= read -r cstate < "$CLIP_STATE_FILE" || cstate="closed"
+    # Never interrupt or restart an in-flight opening/closing animation
+    if [[ "$cstate" == "opening" || "$cstate" == "closing" ]]; then
+      exit 0
+    fi
     active=$(eww_query active-windows)
     if ! grep -q "^popup_clipboard:" <<< "$active"; then
-      open_target_fast "$active" "clipboard" "popup_clipboard" "clip_tab=image"
+      open_clipboard_seq "$active" "image"
     else
       tab=$(eww_query get clip_tab)
       [[ -z "$tab" ]] && tab="image"
@@ -824,7 +977,6 @@ case "$cmd" in
         text)  eww_cmd update clip_tab="file" ;;
         *)     eww_cmd update clip_tab="image" ;;
       esac
-      schedule_popup_close
     fi
     ;;
   powermenu)
@@ -866,6 +1018,10 @@ case "$cmd" in
       pstate="closed"
       [[ -r "$PM_STATE_FILE" ]] && IFS= read -r pstate < "$PM_STATE_FILE" || pstate="closed"
       [[ "$pstate" == "closing" ]] || retract_pm_async
+    elif grep -q "^popup_clipboard:" <<< "$active"; then
+      cstate="closed"
+      [[ -r "$CLIP_STATE_FILE" ]] && IFS= read -r cstate < "$CLIP_STATE_FILE" || cstate="closed"
+      [[ "$cstate" == "closing" ]] || retract_clip_async
     elif [[ -n "$(eww_query get active_popup)" ]]; then
       retract_and_close_async
     else
@@ -900,7 +1056,8 @@ case "$cmd" in
     # never sleep while holding the lock, and never silently drop on lock contention.
     kill_launcher_anim
     kill_pm_anim
-    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG"
+    kill_clip_anim
+    rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$RETRACT_TOKEN" "$POPUP_HOVERED" "$PM_OPEN_FLAG" "$PM_STATE_FILE" "$PM_LAUNCHING_FLAG" "$CLIP_STATE_FILE"
     leave_launcher_submap
     force_lock
     close_all_now ""

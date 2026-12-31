@@ -238,31 +238,24 @@ enabled = (radio == "enabled")
 
 saved_by_ssid = load_saved_profiles()
 scanned = {}
+scanned_is_live = False
 if enabled:
-    if rescan == "yes" or not os.path.exists(cache_path):
-        scanned = load_scanned_aps(rescan)
+    scanned = load_scanned_aps(rescan)
+    if scanned:
+        scanned_is_live = True
         try:
             with open(cache_path, "w") as f:
                 json.dump(scanned, f)
         except Exception:
             pass
-    else:
+    elif os.path.exists(cache_path):
         try:
             with open(cache_path) as f:
                 loaded = json.load(f)
             if isinstance(loaded, dict):
                 scanned = loaded
-            else:
-                scanned = load_scanned_aps("no")
-                with open(cache_path, "w") as f:
-                    json.dump(scanned, f)
         except Exception:
-            scanned = load_scanned_aps("no")
-            try:
-                with open(cache_path, "w") as f:
-                    json.dump(scanned, f)
-            except Exception:
-                pass
+            pass
 
 known = []
 other = []
@@ -278,14 +271,16 @@ active_uuid = ""
 if enabled:
     for ssid, ap in scanned.items():
         s = saved_by_ssid.get(ssid)
-        is_known = bool(ap["active"] or s)
+        # Never trust a cached ap["active"] flag; always derive active state from live NM data.
+        is_known = bool((scanned_is_live and ap["active"]) or s)
+        is_active = bool(s and s["active"]) or (scanned_is_live and not s and ap["active"])
         item = {
             "ssid": ssid,
-            "uuid": s["uuid"] if s else "",
+            "uuid": (s["active_uuid"] or s["uuid"]) if s else "",
             "signal": ap["signal"],
             "band": ap["band"],
             "security": ap["security"] or (s["security"] if s else ""),
-            "active": ap["active"],
+            "active": is_active,
             "secured": bool(ap["secured"] or (s["secured"] if s else False)),
             "saved": is_known,
             "in_range": True,
@@ -293,12 +288,12 @@ if enabled:
             "ts": s["ts"] if s else 0,
             "last_seen": fmt_last_seen(s["ts"]) if s else "",
         }
-        if ap["active"]:
+        if is_active:
             active_ssid = ssid
             active_sig = ap["signal"]
             active_band = ap["band"]
             active_sec = item["security"]
-            active_uuid = s["active_uuid"] or s["uuid"] if s else ""
+            active_uuid = (s["active_uuid"] or s["uuid"]) if s else ""
         if is_known:
             known.append(item)
         else:
@@ -551,21 +546,30 @@ case "$cmd" in
       exec 3< <(exec nmcli monitor 2>/dev/null)
       MON_PID=$!
       trap 'kill "$MON_PID" 2>/dev/null || true' EXIT TERM INT
-      last_ms=0
-      while read -r line <&3; do
-        case "$line" in
+      matched_pattern() {
+        case "$1" in
           *"connected"*|*"disconnected"*|*"unavailable"*|*"enabled"*|*"disabled"*|*"primary"*|*"connectivity"*|*"using connection"*)
-            now_ms=$(date +%s%3N)
-            if (( now_ms - last_ms >= 350 )); then
-              last_ms="$now_ms"
-              cur_out=$(get_state no)
-              if [[ "$cur_out" != "$last_out" ]]; then
-                last_out="$cur_out"
-                printf '%s\n' "$cur_out"
-              fi
-            fi
-            ;;
+            return 0 ;;
+          *)
+            return 1 ;;
         esac
+      }
+      while read -r line <&3; do
+        if matched_pattern "$line"; then
+          # Coalesce rapid state-transition bursts without dropping the final event.
+          deadline_ms=$(( $(date +%s%3N) + 350 ))
+          while true; do
+            rem_ms=$(( deadline_ms - $(date +%s%3N) ))
+            (( rem_ms <= 0 )) && break
+            printf -v rem_s '%d.%03d' $(( rem_ms / 1000 )) $(( rem_ms % 1000 ))
+            read -r -t "$rem_s" _next <&3 || break
+          done
+          cur_out=$(get_state no)
+          if [[ "$cur_out" != "$last_out" ]]; then
+            last_out="$cur_out"
+            printf '%s\n' "$cur_out"
+          fi
+        fi
       done
     else
       while true; do

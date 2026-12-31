@@ -7,9 +7,11 @@
 (defwidget clipboard_popup []
   (box :class {popup_revealed == "clipboard" ? "popup-card clip-card theme-${bar_theme} revealed" : "popup-card clip-card theme-${bar_theme}"}
        :style {bar_theme == "wall" ? "background-color: ${wall_popup};" : ""}
-       :orientation "v" :space-evenly false :spacing 10
+       :orientation "v" :space-evenly false :spacing 0
+    (box :class {popup_revealed == "clipboard" ? "clip-inner visible" : "clip-inner"}
+         :orientation "v" :space-evenly false :spacing 10
     ;; Header: 3-Stage Tabs + Expanding Search + Safer Clear + Quick Actions
-    (revealer :reveal {popup_fold >= 1} :transition "slideup" :duration "115ms"
+    (revealer :reveal {popup_fold >= 1} :transition "none" :duration "0ms"
       (centerbox :orientation "h"
       (box :class "seg-track" :orientation "h" :space-evenly false :spacing 2 :halign "start"
         (button :class {clip_tab == "image" ? "seg-btn active" : "seg-btn"}
@@ -46,7 +48,7 @@
             (box :class "clear-drain-track" :visible clip_clear_armed
               (box :class "clear-drain-fill"))))
         (button :class "nav-btn" :tooltip "Close"
-          :onclick "~/.config/eww/scripts/popup.sh close-all" "󰅖"))))
+          :onclick "~/.config/eww/scripts/popup.sh dismiss" "󰅖"))))
 
     ;; Animated drop-landing feedback banner
     (revealer :reveal clip_drop_active :transition "slideup" :duration {clip_drop_active ? "155ms" : "180ms"}
@@ -55,7 +57,7 @@
         (label :class "clip-drop-toast-text" :valign "center" :show-truncated false :text clip_drop_label)))
 
     ;; Fold 2: Content Shelf
-    (revealer :reveal {popup_fold >= 2} :transition "slideup" :duration "135ms"
+    (revealer :reveal {popup_fold >= 2} :transition "none" :duration "0ms"
       (box :orientation "v" :space-evenly false :spacing 8
     ;; Stage 1: Screenshots (Horizontal thumbnail shelf)
     (box :visible {clip_tab == "image"} :orientation "v" :space-evenly false
@@ -148,11 +150,11 @@
     ;; Subtle reactive drop footer (glows dynamically on drag-over)
     (box :class "clip-drop-dock" :orientation "h" :space-evenly false :spacing 6 :halign "center"
       (label :class "clip-drop-dock-icon" :text "󰇜")
-      (label :class "clip-drop-dock-text" :text "Drag items out · Drop files, screenshots, or text anywhere here or on top bar"))))))
+      (label :class "clip-drop-dock-text" :text "Drag items out · Drop files, screenshots, or text anywhere here or on top bar")))))))
 
 (defwindow popup_clipboard
   :monitor 0
-  :geometry (geometry :x "0px" :y "8px" :width "704px" :anchor "top center")
+  :geometry (geometry :x "0px" :y "120px" :width "780px" :anchor "bottom center")
   :stacking "overlay"
   :focusable true
   :namespace "eww-popup"
@@ -161,7 +163,18 @@
     :onhover "~/.config/eww/scripts/popup.sh popup-enter"
     :onhoverlost "~/.config/eww/scripts/popup.sh popup-leave"
     :ondropped "~/.config/eww/scripts/clipboard.sh drop '{}'"
-    (revealer :reveal {popup_revealed == "clipboard"} :transition "slideup" :duration {popup_revealed == "clipboard" ? "200ms" : "180ms"}
-      (box :orientation "v" :space-evenly false
-        (box :class {popup_revealed == "clipboard" ? "popup-origin-tip active" : "popup-origin-tip"} :halign "center")
-        (clipboard_popup)))))
+    (clipboard_popup)))
+
+;; Notch waterfall animation shell for Clipboard (identical choreography to Powermenu):
+;; Stages: 0 notch, 1 falling droplet, 2 bloomed exact card, 3 closing prep dip, 4 rising UP.
+;; Unmaps immediately once handoff completes so zero full-height overlay blocks drag-out.
+(defwindow clip_drop_anim
+  :monitor 0
+  :geometry (geometry :x "0px" :y "0px" :width "780px" :height "100%" :anchor "top center")
+  :stacking "overlay"
+  :focusable false
+  :namespace "eww-popup"
+  (box :class "clip-anim-wrap" :orientation "v" :space-evenly false :valign "start"
+    (box :class {clip_drop_stage == 4 ? "clip-anim-pill style-${bar_style} theme-${bar_theme} tab-${clip_tab} closing-rise" : (clip_drop_stage == 3 ? "clip-anim-pill style-${bar_style} theme-${bar_theme} tab-${clip_tab} open closing-prep" : (clip_drop_stage == 2 ? "clip-anim-pill style-${bar_style} theme-${bar_theme} tab-${clip_tab} open" : (clip_drop_stage == 1 ? "clip-anim-pill style-${bar_style} theme-${bar_theme} tab-${clip_tab} drop" : "clip-anim-pill style-${bar_style} theme-${bar_theme} tab-${clip_tab} notch")))}
+         :style {bar_theme == "wall" ? (clip_drop_stage == 2 || clip_drop_stage == 3 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
+         :orientation "v" :space-evenly false :valign "start")))

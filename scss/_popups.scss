@@ -30,7 +30,7 @@
   padding: 14px;
   margin-top: 0px;
 
-  &:not(.launcher-card):not(.pm-shell) {
+  &:not(.launcher-card):not(.pm-shell):not(.clip-card) {
     opacity: 0.0;
     transition: opacity 115ms cubic-bezier(0.4, 0, 0.2, 1),
                 margin-top 135ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -631,8 +631,20 @@
 
 .clip-card {
   padding: 14px;
+  margin-top: 0px;
+  opacity: 1.0;
   transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clip-inner {
+  opacity: 0.0;
+  transition: opacity 70ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.visible {
+    opacity: 1.0;
+    transition: opacity 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 .clip-drop-wrap:drop(active) .clip-card {
@@ -648,6 +660,182 @@
   .clip-drop-dock-icon,
   .clip-drop-dock-text {
     color: #ffffff;
+  }
+}
+
+// Notch waterfall shell for Clipboard — matches powermenu's drop -> bloom -> dip -> rise
+// choreography, handing off invisibly to the compact bottom-center popup_clipboard so
+// zero full-height overlay remains open to block drag-out.
+.clip-anim-wrap {
+  background-color: transparent;
+}
+
+.clip-anim-pill {
+  background-color: $bg-notch;
+  min-height: 34px;
+  padding: 0px;
+  margin-top: 0px;
+  margin-left: 351px;
+  margin-right: 350px;
+  margin-bottom: 0px;
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  border: 1px solid transparent;
+  transition: margin-top 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-right 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              min-height 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.theme-obsidian:not(.open) {
+    background-color: #000000;
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  &.theme-obsidian.open {
+    background-color: rgba(12, 13, 17, 0.99);
+    border-color: rgba(255, 255, 255, 0.15);
+    border-top-color: rgba(255, 255, 255, 0.28);
+  }
+
+  &.theme-slate:not(.open) {
+    background-color: #0c1118;
+    border-color: rgba(186, 208, 240, 0.08);
+  }
+
+  &.theme-frost:not(.open) {
+    background-color: #17191f;
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+
+  &.theme-slate.open {
+    background-color: rgba(14, 19, 27, 0.99);
+    border-color: rgba(186, 208, 240, 0.22);
+  }
+
+  &.theme-frost.open {
+    background-color: rgba(23, 25, 31, 0.99);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+
+  &.style-island:not(.drop):not(.open):not(.closing-rise) {
+    margin-top: 5px;
+    margin-left: 353px;
+    margin-right: 353px;
+    min-height: 28px;
+    border-radius: 999px;
+    border-color: $hairline;
+  }
+
+  &.style-compact:not(.drop):not(.open):not(.closing-rise) {
+    margin-left: 357px;
+    margin-right: 357px;
+    min-height: 28px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+  }
+
+  // Stage 1: Detaches cleanly from top notch and falls with gravity into landing zone
+  &.drop {
+    margin-top: 924px;
+    margin-left: 325px;
+    margin-right: 325px;
+    min-height: 28px;
+    border-radius: 999px;
+    border-color: rgba(255, 255, 255, 0.16);
+    background-color: $bg-notch;
+    transition: margin-top 165ms cubic-bezier(0.36, 0.12, 0.20, 1),
+                margin-left 135ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 135ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 135ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 135ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 135ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 135ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    &.tab-text,
+    &.tab-file {
+      margin-top: 890px;
+    }
+  }
+
+  // Stage 2: Blooms proportionally in BOTH width and height into exact popup_clipboard rect
+  // (image: x=570 y=798 w=780 h=282; text/file: x=570 y=730 w=780 h=350)
+  &.open {
+    margin-top: 798px;
+    margin-left: 0px;
+    margin-right: 0px;
+    min-height: 280px;
+    border-radius: 14px;
+    background-color: $bg-popup;
+    border-color: $hairline;
+    border-top-color: rgba(255, 255, 255, 0.28);
+    transition: margin-top 190ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-left 200ms cubic-bezier(0.26, 1.06, 0.42, 1),
+                margin-right 200ms cubic-bezier(0.26, 1.06, 0.42, 1),
+                min-height 190ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 165ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    &.tab-text,
+    &.tab-file {
+      margin-top: 730px;
+      min-height: 348px;
+    }
+
+    // Stage 3: Subtle +5px dip right before launching UP
+    &.closing-prep {
+      margin-top: 803px;
+      transition: margin-top 60ms cubic-bezier(0.4, 0, 0.2, 1);
+
+      &.tab-text,
+      &.tab-file {
+        margin-top: 735px;
+      }
+    }
+  }
+
+  // Stage 4: Squeezes cleanly back to capsule and glides straight UP into the top notch
+  &.closing-rise {
+    margin-top: 0px;
+    margin-left: 351px;
+    margin-right: 350px;
+    min-height: 34px;
+    border-top-left-radius: 0px;
+    border-top-right-radius: 0px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    border-color: transparent;
+    background-color: $bg-notch;
+    transition: margin-top 220ms cubic-bezier(0.18, 1, 0.32, 1),
+                margin-left 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                margin-right 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-height 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-radius 165ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 165ms ease,
+                background-color 150ms ease;
+
+    &.style-island {
+      margin-top: 5px;
+      margin-left: 353px;
+      margin-right: 353px;
+      min-height: 28px;
+      border-radius: 999px;
+      border-color: $hairline;
+    }
+
+    &.style-compact {
+      margin-top: 0px;
+      margin-left: 357px;
+      margin-right: 357px;
+      min-height: 28px;
+      border-bottom-left-radius: 14px;
+      border-bottom-right-radius: 14px;
+    }
   }
 }
 

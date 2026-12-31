@@ -16,7 +16,8 @@ import signal
 import hashlib
 import subprocess
 from contextlib import contextmanager
-from PIL import Image, ImageOps
+from PIL import Image, ImageFile, ImageOps
+ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 HOME = os.path.expanduser("~")
 STATE_DIR = os.path.join(
@@ -108,6 +109,7 @@ def read_history_unlocked():
         elif isinstance(data, list):
             raw_items = data
         valid_items = []
+        seen_ids = {}
         for it in raw_items:
             if not isinstance(it, dict):
                 continue
@@ -115,14 +117,26 @@ def read_history_unlocked():
             if itype in ("image", "screenshot"):
                 p = it.get("path")
                 tp = it.get("thumbPath")
-                if (p and os.path.exists(p)) or (tp and os.path.exists(tp)):
-                    valid_items.append(it)
+                if not ((p and os.path.exists(p)) or (tp and os.path.exists(tp))):
+                    continue
             elif itype == "file":
                 p = it.get("path")
-                if p and os.path.exists(p):
-                    valid_items.append(it)
-            else:
-                valid_items.append(it)
+                if not (p and os.path.exists(p)):
+                    continue
+            iid = str(it.get("id") or "")
+            if iid and iid in seen_ids:
+                prev_idx = seen_ids[iid]
+                prev = valid_items[prev_idx]
+                prev_thumb_ok = bool(prev.get("thumbPath", "").startswith(THUMB_DIR + os.sep) and os.path.isfile(prev.get("thumbPath", "")))
+                cur_thumb_ok = bool(it.get("thumbPath", "").startswith(THUMB_DIR + os.sep) and os.path.isfile(it.get("thumbPath", "")))
+                prev_score = (bool(prev.get("pinned")), prev_thumb_ok, float(prev.get("timestamp", 0) or 0))
+                cur_score = (bool(it.get("pinned")), cur_thumb_ok, float(it.get("timestamp", 0) or 0))
+                if cur_score > prev_score:
+                    valid_items[prev_idx] = it
+                continue
+            if iid:
+                seen_ids[iid] = len(valid_items)
+            valid_items.append(it)
         return valid_items
     except Exception:
         pass
@@ -177,6 +191,24 @@ def write_history_unlocked(items):
     watch never loses track of the inode across updates.
     """
     ensure_dirs()
+    dedup = {}
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        iid = str(it.get("id") or "")
+        if not iid:
+            dedup[f"_anon_{len(dedup)}"] = it
+            continue
+        prev = dedup.get(iid)
+        if prev is None:
+            dedup[iid] = it
+        else:
+            prev_t = bool(prev.get("thumbPath", "").startswith(THUMB_DIR + os.sep) and os.path.isfile(prev.get("thumbPath", "")))
+            cur_t = bool(it.get("thumbPath", "").startswith(THUMB_DIR + os.sep) and os.path.isfile(it.get("thumbPath", "")))
+            if (bool(it.get("pinned")), cur_t, float(it.get("timestamp", 0) or 0)) > (bool(prev.get("pinned")), prev_t, float(prev.get("timestamp", 0) or 0)):
+                dedup[iid] = it
+    items = list(dedup.values())
+
     pinned = [it for it in items if it.get("pinned")]
     unpinned = [it for it in items if not it.get("pinned")]
     unpinned.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
@@ -285,15 +317,35 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard", pi
             if it.get("id") == item_id:
                 existing_path = it.get("path", "")
                 if existing_path and os.path.isfile(existing_path):
+                    changed = False
                     # Preserve explicit timestamp unless clipboard capture is newer
                     if ts is None or now > it.get("timestamp", 0):
                         it["timestamp"] = now
-                    if pinned:
+                        changed = True
+                    if pinned and not it.get("pinned"):
                         it["pinned"] = True
-                    if preferred_path and os.path.isfile(preferred_path):
+                        changed = True
+                    if preferred_path and os.path.isfile(preferred_path) and it.get("path") != preferred_path:
                         it["path"] = preferred_path
                         it["title"] = os.path.basename(preferred_path)
-                    write_history_unlocked(items)
+                        changed = True
+                    cur_tp = it.get("thumbPath") or ""
+                    if not (cur_tp.startswith(THUMB_DIR + os.sep) and os.path.isfile(cur_tp)):
+                        tp, tw, th = generate_thumbnail(it["path"], sha_hex[:16])
+                        it["thumbPath"] = tp
+                        if tw and th:
+                            it["width"], it["height"] = tw, th
+                        changed = True
+                    try:
+                        st_e = os.stat(it["path"])
+                        if it.get("srcSize") != st_e.st_size or it.get("srcMtime") != int(st_e.st_mtime):
+                            it["srcSize"] = st_e.st_size
+                            it["srcMtime"] = int(st_e.st_mtime)
+                            changed = True
+                    except OSError:
+                        pass
+                    if changed:
+                        write_history_unlocked(items)
                     return item_id if return_id else True
 
         img_path = preferred_path
@@ -307,6 +359,12 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard", pi
                     f.write(raw_bytes)
 
         thumb_path, w, h = generate_thumbnail(img_path, sha_hex[:16])
+        src_size, src_mtime = len(raw_bytes), int(now)
+        try:
+            st_i = os.stat(img_path)
+            src_size, src_mtime = st_i.st_size, int(st_i.st_mtime)
+        except OSError:
+            pass
         entry = {
             "id": item_id,
             "type": "image",
@@ -316,6 +374,8 @@ def upsert_image(raw_bytes, preferred_path=None, ts=None, source="clipboard", pi
             "width": w,
             "height": h,
             "sizeBytes": len(raw_bytes),
+            "srcSize": src_size,
+            "srcMtime": src_mtime,
             "title": os.path.basename(img_path),
             "timestamp": now,
             "pinned": bool(pinned),
@@ -503,7 +563,8 @@ def capture_clipboard():
 
 
 def sync_screenshots(limit=12):
-    """Index existing/new screenshots cleanly into clipboard history."""
+    """Index existing/new screenshots quickly without re-hashing unchanged files."""
+    candidates = []
     for sdir in resolve_screenshot_dirs():
         try:
             entries = sorted(
@@ -513,9 +574,7 @@ def sync_screenshots(limit=12):
             )[:limit]
         except OSError:
             continue
-
-        # Process oldest-to-newest within window so newest gets highest position
-        for entry in reversed(entries):
+        for entry in entries:
             ext = os.path.splitext(entry.name)[1].lower()
             if ext not in (".png", ".jpg", ".jpeg", ".webp"):
                 continue
@@ -523,11 +582,126 @@ def sync_screenshots(limit=12):
                 st = entry.stat()
                 if st.st_size > 25 * 1024 * 1024 or st.st_size < 64:
                     continue
-                with open(entry.path, "rb") as f:
-                    raw = f.read()
-                upsert_image(raw, preferred_path=entry.path, ts=st.st_mtime, source="screenshot")
+                candidates.append((os.path.realpath(entry.path), st.st_size, st.st_mtime))
             except OSError:
                 continue
+
+    # Sort across all screenshot dirs together and keep only the newest `limit`
+    candidates.sort(key=lambda c: c[2], reverse=True)
+    candidates = candidates[:limit]
+    candidates.reverse()
+
+    with history_lock():
+        items = read_history_unlocked()
+        dismissed = read_dismissed_unlocked()
+        dirty = False
+        unpinned_ts = sorted(float(it.get("timestamp", 0) or 0) for it in items if not it.get("pinned"))
+        evict_cutoff = unpinned_ts[len(unpinned_ts) - MAX_UNPINNED] if len(unpinned_ts) >= MAX_UNPINNED else 0.0
+        # Repair any legacy full-res PNG thumbPath entries and detect duplicate IDs already cleaned by read_history_unlocked
+        by_path = {}
+        by_id = {}
+        for it in items:
+            if it.get("type") not in ("image", "screenshot"):
+                continue
+            iid = str(it.get("id") or "")
+            p = it.get("path") or ""
+            tp = it.get("thumbPath") or ""
+            if p and os.path.isfile(p) and not it.get("thumbFailed") and not (tp.startswith(THUMB_DIR + os.sep) and os.path.isfile(tp)):
+                key = iid.removeprefix("img-") or hashlib.sha256(p.encode()).hexdigest()[:16]
+                new_tp, tw, th = generate_thumbnail(p, key)
+                if new_tp != tp and new_tp.startswith(THUMB_DIR + os.sep):
+                    it["thumbPath"] = new_tp
+                    if tw and th:
+                        it["width"], it["height"] = tw, th
+                else:
+                    it["thumbFailed"] = True
+                dirty = True
+            if p:
+                rp = os.path.realpath(p)
+                prev_p = by_path.get(rp)
+                # Prefer entries whose srcSize/srcMtime match the current file on disk
+                if prev_p is None or (it.get("srcSize") is not None and prev_p.get("srcSize") is None):
+                    by_path[rp] = it
+            if iid:
+                by_id[iid] = it
+
+        # Also clean up on disk if raw history.json had duplicate IDs
+        try:
+            raw_data = json.load(open(HISTORY_FILE, "r", encoding="utf-8")) if os.path.isfile(HISTORY_FILE) else {}
+            raw_len = len(raw_data.get("items") or []) if isinstance(raw_data, dict) else 0
+            if raw_len > len(items):
+                dirty = True
+        except Exception:
+            pass
+
+        for real_path, fsize, fmtime in candidates:
+            if evict_cutoff and fmtime <= evict_cutoff:
+                continue
+            existing = by_path.get(real_path)
+            if existing is not None:
+                if existing.get("srcSize") == fsize and existing.get("srcMtime") == int(fmtime):
+                    continue
+                tp = existing.get("thumbPath") or ""
+                thumb_ok = tp.startswith(THUMB_DIR + os.sep) and os.path.isfile(tp)
+                if existing.get("sizeBytes") == fsize and abs(float(existing.get("timestamp", 0) or 0) - fmtime) < 5 and thumb_ok:
+                    existing["srcSize"] = fsize
+                    existing["srcMtime"] = int(fmtime)
+                    dirty = True
+                    continue
+
+            try:
+                with open(real_path, "rb") as f:
+                    raw = f.read()
+            except OSError:
+                continue
+            if len(raw) < 32:
+                continue
+            sha_hex = hashlib.sha256(raw).hexdigest()
+            item_id = f"img-{sha_hex[:16]}"
+            if item_id in dismissed:
+                continue
+            cur = by_id.get(item_id)
+            if cur is not None:
+                cur_tp = cur.get("thumbPath") or ""
+                if fmtime > float(cur.get("timestamp", 0) or 0):
+                    cur["timestamp"] = fmtime
+                    dirty = True
+                if not (cur_tp.startswith(THUMB_DIR + os.sep) and os.path.isfile(cur_tp)):
+                    new_tp, tw, th = generate_thumbnail(real_path, sha_hex[:16])
+                    cur["thumbPath"] = new_tp
+                    if tw and th:
+                        cur["width"], cur["height"] = tw, th
+                    dirty = True
+                if cur.get("srcSize") != fsize or cur.get("srcMtime") != int(fmtime):
+                    cur["srcSize"] = fsize
+                    cur["srcMtime"] = int(fmtime)
+                    dirty = True
+                continue
+
+            thumb_path, w, h = generate_thumbnail(real_path, sha_hex[:16])
+            entry = {
+                "id": item_id,
+                "type": "image",
+                "mime": "image/png",
+                "path": real_path,
+                "thumbPath": thumb_path,
+                "width": w,
+                "height": h,
+                "sizeBytes": len(raw),
+                "srcSize": fsize,
+                "srcMtime": int(fmtime),
+                "title": os.path.basename(real_path),
+                "timestamp": fmtime,
+                "pinned": False,
+                "source": "screenshot",
+            }
+            items.insert(0, entry)
+            by_path[real_path] = entry
+            by_id[item_id] = entry
+            dirty = True
+
+        if dirty:
+            write_history_unlocked(items)
 
 
 def copy_item(item_id, promote=False):
