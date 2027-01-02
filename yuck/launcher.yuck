@@ -1,17 +1,17 @@
 ;; ============================================================================
 ;; App drawer / launcher (apps, windows, calculator, commands)
-;; Matches powermenu's exact choreography: detaches from the y=0 top notch,
-;; drops smoothly down to the bottom-center dock (28px above bottom edge)
-;; where it blooms proportionally in width & height, and on close squeezes
-;; back into a capsule and rises straight UP into the top notch.
-;; Stages: 0 notch, 1 falling capsule, 2 open dock, 3 closing prep,
+;; Stays at its original top-center position (margin-top: 104px): detaches
+;; from the y=0 top notch as a sleek horizontal capsule gliding straight down
+;; to 104px (no bounce or direction reversal), blooms proportionally inside a
+;; 2-axis scroll clip, and squeezes back UP into the top notch on close.
+;; Stages: 0 notch, 1 falling capsule, 2 open drawer, 3 closing prep,
 ;; 4 rising UP, 6 launch exit.
 ;; ============================================================================
 
 (defwidget launcher_popup []
   (box :class "launcher-wrap" :orientation "v" :space-evenly false :valign "start"
     ;; Shell starts at the notch geometry for the active bar style and
-    ;; expands to the 560px drawer anchored 28px above the bottom edge.
+    ;; expands to the 560px drawer at its original top-center position.
     (box :class {launcher_stage == 6 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search launch-exit" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open launch-exit") : (launcher_stage == 4 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} closing-rise" : (launcher_stage == 3 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search closing-prep" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open closing-prep") : (launcher_stage == 2 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open") : (launcher_stage == 1 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} drop" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} notch"))))}
          :style {bar_theme == "wall" ? (launcher_stage == 2 || launcher_stage == 3 || launcher_stage == 6 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
          :orientation "v" :space-evenly false :spacing 0 :valign "start"

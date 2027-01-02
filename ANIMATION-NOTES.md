@@ -25,10 +25,12 @@ Update:
   a droplet and rises straight UP into the top notch while preserving all
   existing launcher timings and tokens unchanged.
 - App Launcher (`yuck/launcher.yuck` / `scss/_popups.scss` / `scripts/popup.sh`)
-  now matches Power Menu's full choreography: detaches from the top notch as a
-  horizontal capsule, drops smoothly down to the bottom-center dock (`28px`
-  above the bottom edge, `margin-top: 752px` open / `704px` with search),
-  blooms proportionally inside a 2-axis `<scroll>` clip, and on close dips
-  `+6px` then squeezes and rises straight UP into the top notch (`closing-rise`)
-  with the clock re-materializing as it docks. `launch-exit` remains a clean
-  fade-out when launching an app.
+  stays anchored at its original top-center position (`margin-top: 104px`):
+  falls and expands in one continuous rhythmic wave (mid-flight `48px`,
+  `270px × 110px` accelerating smoothly into `104px`, `560px × 420px` inside a
+  2-axis `<scroll>` clip), and on close returns every edge, radius, and border
+  in lockstep (`180ms cubic-bezier(0.32, 0, 0.2, 1)`), with `.launcher-notch-time`
+  pixel-aligned to `bar_clock` (`margin-top: 7px`) and `launcher_active=false`
+  fired `70ms` before docking so the real notch ears fade in simultaneously
+  with arrival (zero post-landing settle or jump). `launch-exit` fades out
+  cleanly (`120ms`).

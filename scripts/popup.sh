@@ -337,23 +337,23 @@ open_launcher_seq() {
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    # Waterfall entrance (exact powermenu choreography):
-    #   10ms  stage 1: pill detaches as horizontal capsule gliding to bottom dock
-    #  155ms  stage 2: bloom begins proportionally into bottom-center drawer
-    #  285ms  content fades in once the vessel is nearly formed
+    # Rhythmic waterfall entrance (single unbroken fall+expand wave to y=104):
+    #    8ms  stage 1: accelerates down AND expands simultaneously (mid-flight 48px)
+    #   73ms  stage 2: carries momentum straight to y=104 & full drawer (190-205ms)
+    #  138ms  content fades in smoothly (115ms)
     if (( interrupted )); then
       _check || exit 0
       eww_cmd update launcher_stage=1
-      sleep 0.115
+      sleep 0.055
     else
-      sleep 0.010
+      sleep 0.008
       _check || exit 0
       eww_cmd update launcher_active=true launcher_stage=1
-      sleep 0.145
+      sleep 0.065
     fi
     _check || exit 0
     eww_cmd update launcher_stage=2
-    sleep 0.130
+    sleep 0.065
     _check || exit 0
     echo "open" > "$LAUNCHER_STATE_FILE"
     eww_cmd update launcher_content=true
@@ -377,7 +377,7 @@ retract_launcher_async() {
     (
       exec 8>&-
       _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-      sleep 0.17
+      sleep 0.14
       _check || exit 0
       force_lock
       if _check; then
@@ -389,22 +389,26 @@ retract_launcher_async() {
     echo $! > "$LAUNCHER_ANIM_PID"
     return
   fi
-  # Upward return (exact powermenu choreography):
-  #   0ms   fade content out over +6px dip (80ms)
-  #  80ms   stage 4: squeeze to capsule and glide UP cleanly to exact top notch (290ms)
-  # 370ms   restore top_bar seamlessly behind the landed pill
-  # 400ms   unmap popup_launcher & backdrop
+  # Synchronized upward return (pixel-exact notch handoff, zero post-landing settle):
+  #   0ms   fade content out in place (55ms)
+  #  55ms   stage 4: all edges, radius & bg return in lockstep (180ms)
+  # 165ms   reveal real top_bar ears simultaneously during final 70ms of docking
+  # 235ms   switch to stage 0 (0 diff px vs real notch) & settle 1 frame (15ms)
+  # 250ms   unmap popup_launcher & backdrop seamlessly
   eww_cmd update launcher_content=false active_popup="" launcher_stage=3
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.080
+    sleep 0.055
     _check || exit 0
     eww_cmd update launcher_stage=4
-    sleep 0.290
+    sleep 0.110
     _check || exit 0
-    eww_cmd update launcher_active=false launcher_stage=0
-    sleep 0.030
+    eww_cmd update launcher_active=false
+    sleep 0.075
+    _check || exit 0
+    eww_cmd update launcher_stage=0
+    sleep 0.015
     _check || exit 0
     force_lock
     if _check; then

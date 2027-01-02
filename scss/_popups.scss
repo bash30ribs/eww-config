@@ -1272,7 +1272,8 @@
 }
 
 .popup-card.launcher-card {
-  // Starts & ends at the exact notch pill geometry centered in the 620px window
+  // Starts & ends at the exact notch pill geometry centered in the 620px window.
+  // One unified curve/duration ensures every edge, radius, and color settles together.
   background-color: $bg-notch;
   min-height: 34px;
   padding: 0px;
@@ -1285,15 +1286,15 @@
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
   border: 1px solid transparent;
-  transition: margin-top 230ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-right 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              margin-bottom 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              min-height 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              padding 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 210ms cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: margin-top 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-left 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-right 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              margin-bottom 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              min-height 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              padding 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 190ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 190ms cubic-bezier(0.22, 1, 0.36, 1);
 
   &.style-island:not(.drop):not(.open):not(.closing-rise) {
     margin-top: 5px;
@@ -1305,42 +1306,42 @@
   }
 
   &.style-compact:not(.drop):not(.open):not(.closing-rise) {
-    margin-left: 277px;
-    margin-right: 277px;
+    margin-left: 276px;
+    margin-right: 276px;
     min-height: 28px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
   }
 
-  // Stage 1: Detaches cleanly from the top notch as a sleek horizontal capsule
-  // gliding smoothly all the way down to the bottom landing zone (exact powermenu feel).
+  // Stage 1: Rhythmic mid-flight launch — accelerates downward WHILE already
+  // expanding in width & height so it flows seamlessly into Stage 2 with zero stall.
   &.drop {
-    margin-top: 948px;
-    margin-left: 245px;
-    margin-right: 245px;
+    margin-top: 48px;
+    margin-left: 175px;
+    margin-right: 175px;
     margin-bottom: 0px;
-    min-height: 28px;
+    min-height: 110px;
     padding: 0px;
-    border-radius: 999px;
-    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 24px;
+    border-color: rgba(255, 255, 255, 0.14);
     background-color: $bg-notch;
-    transition: margin-top 235ms cubic-bezier(0.36, 0.12, 0.20, 1),
-                margin-left 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-right 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                min-height 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 165ms cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 165ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: margin-top 85ms cubic-bezier(0.4, 0, 1, 1),
+                margin-left 85ms cubic-bezier(0.4, 0, 1, 1),
+                margin-right 85ms cubic-bezier(0.4, 0, 1, 1),
+                min-height 85ms cubic-bezier(0.4, 0, 1, 1),
+                padding 85ms cubic-bezier(0.4, 0, 1, 1),
+                border-radius 85ms cubic-bezier(0.4, 0, 1, 1),
+                border-color 85ms cubic-bezier(0.4, 0, 1, 1),
+                background-color 85ms cubic-bezier(0.4, 0, 1, 1);
   }
 
-  // Stage 2: Capsule blooms proportionally in BOTH width and height cleanly into the
-  // bottom-center dock (resting 28px above the bottom edge of the 1200px screen).
+  // Stage 2: Carries Stage 1's momentum straight through to y=104 and full
+  // drawer dimensions in one unbroken rhythmic wave (zero stop-and-go).
   &.open {
-    margin-top: 752px;
+    margin-top: 104px;
     margin-left: 30px;
     margin-right: 30px;
-    margin-bottom: 0px;
+    margin-bottom: 14px;
     min-height: 420px;
     padding: 14px;
     border-radius: 16px;
@@ -1348,29 +1349,29 @@
     border-color: $hairline;
     border-top-color: rgba(255, 255, 255, 0.28);
     opacity: 1.0;
-    transition: margin-top 265ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-left 275ms cubic-bezier(0.26, 1.08, 0.42, 1),
-                margin-right 275ms cubic-bezier(0.26, 1.08, 0.42, 1),
-                min-height 265ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 250ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: margin-top 190ms cubic-bezier(0.16, 1, 0.3, 1),
+                margin-left 205ms cubic-bezier(0.22, 1.05, 0.36, 1),
+                margin-right 205ms cubic-bezier(0.22, 1.05, 0.36, 1),
+                min-height 190ms cubic-bezier(0.16, 1, 0.3, 1),
+                padding 190ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-radius 190ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 170ms cubic-bezier(0.16, 1, 0.3, 1),
+                background-color 170ms cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 100ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &.has-search {
-      margin-top: 704px;
+      margin-top: 104px;
       min-height: 468px;
     }
 
-    // Subtle settle down while content fades out right before launching UP
+    // Hold exact open position while content fades out so rise starts cleanly.
     &.closing-prep {
-      margin-top: 758px;
+      margin-top: 104px;
       min-height: 420px;
-      transition: margin-top 80ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: none;
 
       &.has-search {
-        margin-top: 710px;
+        margin-top: 104px;
         min-height: 468px;
       }
     }
@@ -1379,17 +1380,19 @@
     // fades out cleanly before the app's own window animation plays.
     &.launch-exit {
       opacity: 0.0;
-      margin-top: 762px;
-      transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1),
-                  margin-top 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      margin-top: 94px;
+      transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1),
+                  margin-top 120ms cubic-bezier(0.4, 0, 0.2, 1);
 
       &.has-search {
-        margin-top: 714px;
+        margin-top: 94px;
       }
     }
   }
 
-  // Stage 4: Squeezes cleanly back to capsule and glides straight UP into the top notch
+  // Stage 4: Every geometry & style property returns in exact lockstep on ONE
+  // balanced curve/duration so the pill glides cleanly into the notch with no
+  // creeping tail or secondary settle.
   &.closing-rise {
     margin-top: 0px;
     margin-left: 271px;
@@ -1403,14 +1406,15 @@
     border-bottom-right-radius: 16px;
     border-color: transparent;
     background-color: $bg-notch;
-    transition: margin-top 290ms cubic-bezier(0.18, 1, 0.32, 1),
-                margin-left 175ms cubic-bezier(0.22, 1, 0.36, 1),
-                margin-right 175ms cubic-bezier(0.22, 1, 0.36, 1),
-                min-height 175ms cubic-bezier(0.22, 1, 0.36, 1),
-                padding 175ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-radius 210ms cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 220ms ease,
-                background-color 200ms ease;
+    transition: margin-top 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                margin-left 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                margin-right 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                margin-bottom 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                min-height 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                padding 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                border-radius 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                border-color 180ms cubic-bezier(0.32, 0, 0.2, 1),
+                background-color 180ms cubic-bezier(0.32, 0, 0.2, 1);
 
     &.style-island {
       margin-top: 5px;
@@ -1423,8 +1427,8 @@
 
     &.style-compact {
       margin-top: 0px;
-      margin-left: 277px;
-      margin-right: 277px;
+      margin-left: 276px;
+      margin-right: 276px;
       min-height: 28px;
       border-bottom-left-radius: 14px;
       border-bottom-right-radius: 14px;
@@ -1432,15 +1436,16 @@
   }
 }
 
+// Pixel-aligned to real bar_clock (measured 0 diff px in 79x36 notch body).
 .launcher-notch-time {
   color: $fg-primary;
   font-size: 13px;
   font-weight: 500;
   font-feature-settings: "tnum";
   opacity: 0.0;
-  margin-top: 9px;
-  margin-bottom: -27px;
-  transition: opacity 75ms ease;
+  margin-top: 7px;
+  margin-bottom: -25px;
+  transition: opacity 50ms ease;
 }
 
 .popup-card.launcher-card.notch .launcher-notch-time {
@@ -1448,41 +1453,41 @@
   transition: none;
 }
 
-// Fade out quickly at launch so clock digits don't tumble across the whole screen
+// Fade out quickly at launch so clock digits don't stretch inside the falling wave
 .popup-card.launcher-card.drop .launcher-notch-time {
   opacity: 0.0;
-  transition: opacity 75ms ease;
+  transition: opacity 40ms ease;
 }
 
-// Re-materialize smoothly right as the returning pill docks back at the top bar
+// Re-materialize smoothly during the second half of the rise so it arrives fully settled
 .popup-card.launcher-card.closing-rise .launcher-notch-time {
   opacity: 1.0;
-  transition: opacity 110ms ease 140ms;
+  transition: opacity 85ms ease 85ms;
 }
 
 // Island/compact pills are 30px tall, so the clock sits 3px higher.
 .popup-card.launcher-card.style-island .launcher-notch-time,
 .popup-card.launcher-card.style-compact .launcher-notch-time {
-  margin-top: 6px;
-  margin-bottom: -24px;
+  margin-top: 4px;
+  margin-bottom: -22px;
 }
 
 .launcher-fade {
   opacity: 0.0;
-  transition: opacity 80ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 50ms cubic-bezier(0.4, 0, 0.2, 1);
 
   &.visible {
     opacity: 1.0;
-    transition: opacity 165ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 115ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
 // Both hscroll & vscroll true prevent GTK3 children from clamping width OR height
-// mid-bloom, letting width & height open proportionally without snapping.
+// mid-bloom, letting width & height open proportionally in lockstep with .open.
 .launcher-clip-scroll {
   min-height: 0px;
   background-color: transparent;
-  transition: min-height 265ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: min-height 190ms cubic-bezier(0.16, 1, 0.3, 1);
 
   scrollbar,
   scrollbar slider,

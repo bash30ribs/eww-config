@@ -10,6 +10,11 @@
   border-color: rgba(255, 255, 255, 0.06);
 }
 
+.popup-card.launcher-card.theme-obsidian.notch:not(.style-island),
+.popup-card.launcher-card.theme-obsidian.closing-rise:not(.style-island) {
+  border-color: transparent;
+}
+
 .popup-card.launcher-card.theme-slate:not(.open),
 .popup-card.pm-shell.theme-slate:not(.open) {
   background-color: #0c1118;
