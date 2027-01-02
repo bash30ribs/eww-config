@@ -1,38 +1,34 @@
 ;; ============================================================================
 ;; App drawer / launcher (apps, windows, calculator, commands)
-;; Waterfall sequence: the time pill detaches and falls, blooms open
-;; into the drawer while still moving, then rises back into the notch.
-;; Stages: 0 notch/landing, 1 falling, 2 open, 3 closing prep,
-;; 4 exit fall off-screen, 5 repositioned above the screen.
-;; Prep freezes the shell height for one frame so the (invisible) content
-;; can leave layout; otherwise its minimum width stops the shell from
-;; ever shrinking to the 79px time pill.
+;; Matches powermenu's exact choreography: detaches from the y=0 top notch,
+;; drops smoothly down to the bottom-center dock (28px above bottom edge)
+;; where it blooms proportionally in width & height, and on close squeezes
+;; back into a capsule and rises straight UP into the top notch.
+;; Stages: 0 notch, 1 falling capsule, 2 open dock, 3 closing prep,
+;; 4 rising UP, 6 launch exit.
 ;; ============================================================================
 
 (defwidget launcher_popup []
   (box :class "launcher-wrap" :orientation "v" :space-evenly false :valign "start"
     ;; Shell starts at the notch geometry for the active bar style and
-    ;; expands to the 560px drawer.
-    (box :class {launcher_stage == 6 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open launch-exit" : (launcher_stage == 5 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} closing-above" : (launcher_stage == 4 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} closing-fall" : (launcher_stage == 3 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open closing-prep" : (launcher_stage == 2 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open" : (launcher_stage == 1 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} drop" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} notch")))))}
+    ;; expands to the 560px drawer anchored 28px above the bottom edge.
+    (box :class {launcher_stage == 6 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search launch-exit" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open launch-exit") : (launcher_stage == 4 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} closing-rise" : (launcher_stage == 3 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search closing-prep" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open closing-prep") : (launcher_stage == 2 ? (launcher_query != "" ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} open has-search" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} open") : (launcher_stage == 1 ? "popup-card launcher-card style-${bar_style} theme-${bar_theme} drop" : "popup-card launcher-card style-${bar_style} theme-${bar_theme} notch"))))}
          :style {bar_theme == "wall" ? (launcher_stage == 2 || launcher_stage == 3 || launcher_stage == 6 ? "background-color: ${wall_popup};" : "background-color: ${wall_notch};") : ""}
          :orientation "v" :space-evenly false :spacing 0 :valign "start"
-      ;; The clock is part of the morphing shell, not a separate element
-      ;; swapped in at the end. It fades in as the shell reaches notch
-      ;; size, so the drawer visibly becomes the time pill.
+      ;; Live clock travels inside the morphing pill during notch detach/re-entry
       (label :class "launcher-notch-time" :halign "center" :valign "center" :text time_hm)
-      ;; Keep the input realized from the first frame so focus and typing
-      ;; are not delayed by the entrance animation.
-      (box :visible {(launcher_stage == 2 || launcher_stage == 3 || launcher_stage == 6) && launcher_query != ""} :class {launcher_content ? "launcher-search-row visible" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
-        (input :class {launcher_content ? "launcher-input visible" : "launcher-input"} :hexpand true :value launcher_query
-          :onchange "~/.config/eww/scripts/launcher.py search '{}'"
-          :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
 
-      ;; Height expansion is synchronized with the shell width motion.
-      ;; The body has a single opacity fade; nesting another crossfade
-      ;; here made the content arrive in two visible steps.
+      ;; Wrapped in a 2-axis scroll container so GTK3 child sizes never clamp
+      ;; width OR height mid-bloom, matching powermenu's proportional scaling.
       (revealer :visible {launcher_stage == 2 || launcher_stage == 3 || launcher_stage == 6} :reveal {launcher_stage == 2 || launcher_stage == 3 || launcher_stage == 6} :transition "none" :duration "0ms"
-        (box :class {launcher_content ? "launcher-body launcher-fade visible" : "launcher-body launcher-fade"} :orientation "v" :space-evenly false :spacing 10
-          ;; Mode Tabs (Tab / Shift+Tab cycles modes)
+        (scroll :hscroll true :vscroll true :vexpand true :class {launcher_query != "" ? "launcher-clip-scroll has-search" : "launcher-clip-scroll"}
+          (box :class {launcher_content ? "launcher-body launcher-fade visible" : "launcher-body launcher-fade"} :orientation "v" :space-evenly false :spacing 10
+            (box :visible {launcher_query != ""} :class {launcher_content ? "launcher-search-row visible" : "launcher-search-row"} :orientation "h" :space-evenly false :valign "center"
+              (input :class {launcher_content ? "launcher-input visible" : "launcher-input"} :hexpand true :value launcher_query
+                :onchange "~/.config/eww/scripts/launcher.py search '{}'"
+                :onaccept "~/.config/eww/scripts/launcher.py accept '{}'"))
+
+            ;; Mode Tabs (Tab / Shift+Tab cycles modes)
           (box :class "seg-track" :orientation "h" :space-evenly true :spacing 2
             (button :class {launcher_mode == "apps" ? "seg-btn active" : "seg-btn"}
               :onclick "~/.config/eww/scripts/launcher.py mode apps" "󰀻  Apps")
@@ -62,7 +58,7 @@
                         (label :class "launcher-name" :halign "start" :limit-width 42 :text {item.name})
                         (label :class "launcher-sub" :halign "start" :limit-width 50 :text {item.sub}))))))
               (label :class "meta-text" :visible {launcher_data.pos_label != ""} :halign "end"
-                :text {launcher_data.pos_label}))))))))
+                :text {launcher_data.pos_label})))))))))
 
 (defwindow popup_launcher
   :monitor 0

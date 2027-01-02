@@ -24,3 +24,11 @@ Update:
   where it springs open, and on close OR item selection squeezes back into
   a droplet and rises straight UP into the top notch while preserving all
   existing launcher timings and tokens unchanged.
+- App Launcher (`yuck/launcher.yuck` / `scss/_popups.scss` / `scripts/popup.sh`)
+  now matches Power Menu's full choreography: detaches from the top notch as a
+  horizontal capsule, drops smoothly down to the bottom-center dock (`28px`
+  above the bottom edge, `margin-top: 752px` open / `704px` with search),
+  blooms proportionally inside a 2-axis `<scroll>` clip, and on close dips
+  `+6px` then squeezes and rises straight UP into the top notch (`closing-rise`)
+  with the clock re-materializing as it docks. `launch-exit` remains a clean
+  fade-out when launching an app.

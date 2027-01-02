@@ -337,25 +337,23 @@ open_launcher_seq() {
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    # Waterfall entrance:
-    #   12ms  stage 1: pill detaches and falls, accelerating (190ms)
-    #  138ms  stage 2: bloom begins before the fall lands, so the
-    #          droplet pours open into the drawer (320ms spring)
-    #  288ms  content fades in once the shape is nearly there;
-    #          the vessel leads, the content follows
+    # Waterfall entrance (exact powermenu choreography):
+    #   10ms  stage 1: pill detaches as horizontal capsule gliding to bottom dock
+    #  155ms  stage 2: bloom begins proportionally into bottom-center drawer
+    #  285ms  content fades in once the vessel is nearly formed
     if (( interrupted )); then
-      # Grow straight back into the drawer from the falling position.
       _check || exit 0
-      eww_cmd update launcher_stage=2
+      eww_cmd update launcher_stage=1
+      sleep 0.115
     else
-      sleep 0.012
+      sleep 0.010
       _check || exit 0
       eww_cmd update launcher_active=true launcher_stage=1
-      sleep 0.126
+      sleep 0.145
     fi
     _check || exit 0
     eww_cmd update launcher_stage=2
-    sleep 0.150
+    sleep 0.130
     _check || exit 0
     echo "open" > "$LAUNCHER_STATE_FILE"
     eww_cmd update launcher_content=true
@@ -371,16 +369,6 @@ retract_launcher_async() {
   echo "closing" > "$LAUNCHER_STATE_FILE"
   rm -f "$FOLD_TOKEN" "$POPUP_TOKEN" "$POPUP_HOVERED" "$LAUNCHER_OPEN_FLAG"
   leave_launcher_submap
-  # Loop exit timeline:
-  #    0ms  content fades while the drawer keeps its full shape
-  #   32ms  stage 3: freeze shell height for one invisible frame
-  #   48ms  stage 4: collapse into a droplet and fall, accelerating
-  #          off the bottom of the screen (380ms)
-  #  428ms  stage 5: reposition above the screen, invisible frame
-  #  444ms  stage 0: land smoothly into the notch (240ms), clock
-  #          materialising as it settles
-  #  660ms  restore the real notch beneath the landed pill
-  #  690ms  unmap the launcher and backdrop
   if [[ -e /run/user/1000/eww-launching ]]; then
     rm -f /run/user/1000/eww-launching
     # Single clean fade-out so the drawer gets out of the way before
@@ -401,25 +389,21 @@ retract_launcher_async() {
     echo $! > "$LAUNCHER_ANIM_PID"
     return
   fi
-  eww_cmd update launcher_content=false active_popup=""
+  # Upward return (exact powermenu choreography):
+  #   0ms   fade content out over +6px dip (80ms)
+  #  80ms   stage 4: squeeze to capsule and glide UP cleanly to exact top notch (290ms)
+  # 370ms   restore top_bar seamlessly behind the landed pill
+  # 400ms   unmap popup_launcher & backdrop
+  eww_cmd update launcher_content=false active_popup="" launcher_stage=3
   (
     exec 8>&-
     _check() { [[ -r "$LAUNCHER_ANIM_TOKEN" && "$(< "$LAUNCHER_ANIM_TOKEN")" == "$tok" ]]; }
-    sleep 0.032
-    _check || exit 0
-    eww_cmd update launcher_stage=3
-    sleep 0.120
+    sleep 0.080
     _check || exit 0
     eww_cmd update launcher_stage=4
-    sleep 0.300
+    sleep 0.290
     _check || exit 0
-    eww_cmd update launcher_stage=5
-    sleep 0.016
-    _check || exit 0
-    eww_cmd update launcher_stage=0
-    sleep 0.256
-    _check || exit 0
-    eww_cmd update launcher_active=false
+    eww_cmd update launcher_active=false launcher_stage=0
     sleep 0.030
     _check || exit 0
     force_lock
